@@ -1,217 +1,348 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Обмер — план помещения</title>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
-<meta name="claude:search" content="Обмерочный план на телефоне: точки стен ставятся пальцем, длины вводятся с дальномера, результат сохраняется в DXF для ArchiCAD.">
-<style>
-:root{--bg:#f2f5f7;--ink:#16232e;--grid:#d5dde3;--ok:#0f7b5f;--accent:#1d5fd1;--panel:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a22;--ink:#e6eef4;--grid:#22333f;--ok:#4cc9a4;--accent:#75a7ff;--panel:#18252f;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#101a22;--ink:#e6eef4;--grid:#22333f;--ok:#4cc9a4;--accent:#75a7ff;--panel:#18252f;color-scheme:dark}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;display:flex;flex-direction:column}
-canvas{flex:1;min-height:0;width:100%;touch-action:none}
-footer{background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:8px}
-div.row{display:flex;gap:8px}
-button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--grid);border-radius:8px;padding:12px;min-width:0}
-button{flex:1}input{flex:2}#save{background:var(--accent);color:var(--panel);border-color:var(--accent)}
-[hidden]{display:none!important}
-footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-size:14px}#more{display:flex;flex-direction:column;gap:5px}#info,#hint,label{font-size:12px;line-height:1.3}#info:empty{display:none}.bar button{white-space:nowrap}
-</style></head><body>
-<canvas id="c" aria-label="План"></canvas>
-<footer>
-<div id="info"></div><div id="hint" role="status"></div>
-<div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button></div>
-<div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button></div>
-<div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
-<div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
-<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div></div>
-<div class="row bar"><button id="wall">+ Стена</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
-</footer>
-<script>
-const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
-let s={p:[],closed:false,m:[]},hist=[],sel=-1,dsel=-1,dm=null,menu=false,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false;
-try{const v=JSON.parse(localStorage.getItem('obmer'));if(v&&v.p)s=v}catch(e){}
-const scr=p=>[p[0]*z+ox,p[1]*z+oy];
-const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
-const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-const norm=()=>{s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
-function faces(){const n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
-const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t,sh=p=>[p[0]+nv[0]*t,p[1]+nv[1]*t];return{a,b,u,t,sh,o0:sh(a),o1:sh(b)}});
-f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
-const p=w.sh(w.a),q=v.sh(v.a),k=((q[0]-p[0])*v.u[1]-(q[1]-p[1])*v.u[0])/cr,x=[p[0]+w.u[0]*k,p[1]+w.u[1]*k];w.o1=x;v.o0=x});return f}
-function solve(){const W=walls(),ax=W.map(([a,b])=>Math.abs(a[1]-b[1])<1?1:Math.abs(a[0]-b[0])<1?0:-1);
-const C=W.filter(w=>s.m[w[2]]).map(w=>[w[2],(w[2]+1)%s.p.length,s.m[w[2]]]).concat(s.d.filter(d=>d[2]));
-for(let k=0;k<3000;k++){for(const[i,j,L]of C){const p=s.p[i],q=s.p[j],x=q[0]-p[0],y=q[1]-p[1],r=Math.hypot(x,y)||1,f=(r-L)/r/2;p[0]+=x*f;p[1]+=y*f;q[0]-=x*f;q[1]-=y*f}
-W.forEach(([a,b],i)=>{const n=ax[i];if(n>=0)a[n]=b[n]=(a[n]+b[n])/2})}
-return C.some(([i,j,L])=>Math.abs(len(s.p[i],s.p[j])-L)>5)}
-const at=(a,b,d)=>{const k=d/(Math.hypot(b[0]-a[0],b[1]-a[1])||1);return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]};
-const rect=w=>{const l=len(w.a,w.b)||1,nx=-(w.b[1]-w.a[1])/l*w.t/2,ny=(w.b[0]-w.a[0])/l*w.t/2;return[[w.a[0]+nx,w.a[1]+ny],[w.b[0]+nx,w.b[1]+ny],[w.b[0]-nx,w.b[1]-ny],[w.a[0]-nx,w.a[1]-ny]]};
-const near=(a,b,t)=>{const A=scr(a),B=scr(b),dx=B[0]-A[0],dy=B[1]-A[1],k=Math.max(0,Math.min(1,((t[0]-A[0])*dx+(t[1]-A[1])*dy)/(dx*dx+dy*dy||1)));return{k,d:Math.hypot(t[0]-A[0]-k*dx,t[1]-A[1]-k*dy)}};
-function pick(i){xs=i;sel=dsel=-1;const w=s.x[i];$('xl').value=len(w.a,w.b);$('xt').value=w.t;$('xo').value='';draw()}
-const gap=(w,[o,d])=>{const p=at(w.a,w.b,o),q=at(w.a,w.b,o+d),r=rect(w),nx=r[0][0]-w.a[0],ny=r[0][1]-w.a[1];return[[p[0]+nx,p[1]+ny],[q[0]+nx,q[1]+ny],[q[0]-nx,q[1]-ny],[p[0]-nx,p[1]-ny]]};
-const doors=w=>(w.o||[]).filter(([o,d])=>o+d<=len(w.a,w.b)+1).sort((a,b)=>a[0]-b[0]);
-function union(P){const E=P.flatMap(p=>p.map((a,i)=>[a,p[(i+1)%p.length]])),inside=(x,y)=>P.some(p=>{let n=false;p.forEach((a,i)=>{const b=p[(i+1)%p.length];if((a[1]>y)!=(b[1]>y)&&x<a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))n=!n});return n}),out=new Map();
-for(const[a,b]of E){const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<1)continue;const T=[0,1];
-for(const[c,d]of E){const ex=d[0]-c[0],ey=d[1]-c[1],cr=dx*ey-dy*ex;
-if(Math.abs(cr)>1e-6){const t=((c[0]-a[0])*ey-(c[1]-a[1])*ex)/cr,u=((c[0]-a[0])*dy-(c[1]-a[1])*dx)/cr;if(t>0&&t<1&&u>=-1e-6&&u<=1+1e-6)T.push(t)}
-for(const p of[c,d]){const t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l/l;if(t>0&&t<1&&Math.abs((p[0]-a[0])*dy-(p[1]-a[1])*dx)/l<1)T.push(t)}}
-T.sort((x,y)=>x-y);for(let i=1;i<T.length;i++){if((T[i]-T[i-1])*l<1)continue;const at_=t=>[a[0]+dx*t,a[1]+dy*t],p=at_(T[i-1]),q=at_(T[i]),m=at_((T[i-1]+T[i])/2),nx=-dy/l,ny=dx/l;
-if(inside(m[0]+nx,m[1]+ny)!=inside(m[0]-nx,m[1]-ny))out.set([p,q].map(v=>Math.round(v[0])+','+Math.round(v[1])).sort().join(';'),[p,q])}}
-return[...out.values()]}
-function solids(){const P=[];faces().forEach((w,i)=>{if(!w.t)return;let a=w.a,o=w.o0;for(const q of s.o.filter(q=>q.w==i).sort((x,y)=>x.off-y.off)){const p=at(w.a,w.b,q.off),e=at(w.a,w.b,q.off+q.wd);P.push([a,p,w.sh(p),o]);a=e;o=w.sh(e)}P.push([a,w.b,w.o1,o])});
-for(const w of s.x){const r=rect(w);let a=r[0],b=r[3];for(const x of doors(w)){const q=gap(w,x);P.push([a,q[0],q[3],b]);a=q[1];b=q[2]}P.push([a,r[1],r[2],b])}return P}
-function straighten(w,end){const m=w[end],o=w[end=='a'?'b':'a'],dx=Math.abs(m[0]-o[0]),dy=Math.abs(m[1]-o[1]);if(dy<dx*.2)m[1]=o[1];else if(dx<dy*.2)m[0]=o[0]}
-function attach(w,end){const e=w[end],o=w[end=='a'?'b':'a'],l=Math.hypot(e[0]-o[0],e[1]-o[1])||1,u=[(e[0]-o[0])/l,(e[1]-o[1])/l];let best=null;
-for(const[c,d]of walls().concat(s.x.filter(x=>x!=w).map(x=>[x.a,x.b]))){const vx=d[0]-c[0],vy=d[1]-c[1],cr=u[0]*vy-u[1]*vx;if(Math.abs(cr)<1)continue;
-const t=((c[0]-o[0])*vy-(c[1]-o[1])*vx)/cr,k=((c[0]-o[0])*u[1]-(c[1]-o[1])*u[0])/cr;if(k>-.02&&k<1.02&&t>50&&Math.abs(t-l)<200&&(best===null||Math.abs(t-l)<Math.abs(best-l)))best=t}
-if(best!==null)w[end]=[o[0]+u[0]*best,o[1]+u[1]*best]}
-const tidy=(w,ends)=>{for(const e of ends){straighten(w,e);attach(w,e)}};
-const snapshot=()=>hist.push(JSON.stringify(s));
-function fit(){if(s.p.length<2)return;const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
-z=Math.min((c.clientWidth-90)/w,(c.clientHeight-90)/h,.2);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
-function draw(msg){
-const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
-c.width=W*d;c.height=H*d;g.scale(d,d);
-g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();const st=500*z;
-for(let x=((ox%st)+st)%st;x<W;x+=st){g.moveTo(x,0);g.lineTo(x,H)}
-for(let y=((oy%st)+st)%st;y<H;y+=st){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
-g.font='14px system-ui';g.textAlign='center';
-const fc=faces();g.strokeStyle=css('--ink');g.lineWidth=1.5;
-for(const w of fc){if(!w.t)continue;g.beginPath();[w.a,w.b,w.o1,w.o0].forEach(p=>g.lineTo(...scr(p)));g.closePath();g.globalAlpha=.15;g.fillStyle=css('--ink');g.fill();g.globalAlpha=1}
-for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.m[i]?'--ok':'--ink');
-g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
-g.fillText(len(a,b),(A[0]+B[0])/2,(A[1]+B[1])/2-9)}
-const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
-for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
-g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);
-if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
-let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*(o.t=='d'?2100:1400),0)/1e6;
-const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
-$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
-s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}const m=scr([(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2]);g.fillText(len(w.a,w.b),m[0],m[1]-9);
-for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
-g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
-if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
-$('part').hidden=xs<0;$('more').hidden=!(menu||sel>=0);
-s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
-$('edit').hidden=sel<0&&dsel<0;
-$('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
-try{localStorage.setItem('obmer',JSON.stringify(s))}catch(e){}}
-function tap(e){
-const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
-if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
-const[a,b]=dm,n=s.p.length,x=Math.abs(a-b);if(x==1||x==n-1){dm=[a];return draw('Это соседние углы. Выберите другой.')}
-snapshot();s.d.push([a,b,0]);dsel=s.d.length-1;dm=null;sel=-1;$('len').value='';return draw()}
-if(xm){let q=[Math.round((t[0]-ox)/z/100)*100,Math.round((t[1]-oy)/z/100)*100],on;
-const a=xm[0];if(a){if(Math.abs(q[1]-a[1])<Math.abs(q[0]-a[0])*.2)q[1]=a[1];if(Math.abs(q[0]-a[0])<Math.abs(q[1]-a[1])*.2)q[0]=a[0]}
-for(const[u,v,i]of walls().concat(s.x.map(w=>[w.a,w.b]))){const n=near(u,v,t);if(n.d<18){q=at(u,v,n.k*len(u,v));on=i;break}}
-if(!a){xm=[q,on];return draw()}if(len(a,q)<50)return draw('Слишком коротко. Нажмите дальше от начала.');
-snapshot();s.x.push({a:[...a],b:q,t:100,w:xm[1]});tidy(s.x[s.x.length-1],['b']);xm=null;return pick(s.x.length-1)}
-const hit=s.x.findIndex(w=>near(w.a,w.b,t).d<18);if(hit>=0)return pick(hit);xs=-1;
-dsel=-1;
-if(!s.closed&&s.p.length>2&&Math.hypot(...scr(s.p[0]).map((v,i)=>v-t[i]))<26){snapshot();
-const a=s.p[0],q=s.p[s.p.length-1];s.closed=true;sel=-1;return draw()}
-for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),dx=B[0]-A[0],dy=B[1]-A[1];
-const k=Math.max(0,Math.min(1,((t[0]-A[0])*dx+(t[1]-A[1])*dy)/(dx*dx+dy*dy||1)));
-const end=!s.closed&&i==s.p.length-2&&k>.95;
-if(!end&&Math.hypot(t[0]-A[0]-k*dx,t[1]-A[1]-k*dy)<18){sel=i;$('len').value='';return draw()}}
-if(s.closed){sel=-1;return draw()}
-let q=[Math.round((t[0]-ox)/z/100)*100,Math.round((t[1]-oy)/z/100)*100];
-const l=s.p[s.p.length-1];
-if(l){const dx=q[0]-l[0],dy=q[1]-l[1];if(Math.abs(dy)<Math.abs(dx)*.2)q[1]=l[1];if(Math.abs(dx)<Math.abs(dy)*.2)q[0]=l[0];if(!len(l,q))return}
-snapshot();s.p.push(q);sel=-1;draw()}
-const F=new Map();let moved=false,start;
-const xy=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-function zoom(k,m){const n=Math.max(.01,Math.min(1,z*k));ox=m[0]-(m[0]-ox)*n/z;oy=m[1]-(m[1]-oy)*n/z;z=n}
-const two=()=>{const[a,b]=[...F.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1])||1,[(a[0]+b[0])/2,(a[1]+b[1])/2]]};
-let drag=null;
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=xy(e);if(!F.size){moved=false;start=p;drag=null;const w=s.x[xs];
-if(w&&!xm&&!dm){const near_=q=>Math.hypot(scr(q)[0]-p[0],scr(q)[1]-p[1])<24,end=near_(w.a)?'a':near_(w.b)?'b':near(w.a,w.b,p).d<24?'m':null;if(end)drag={w,end,a:[...w.a],b:[...w.b],saved:false}}}else{moved=true;drag=null}F.set(e.pointerId,p)};
-c.onpointermove=e=>{const old=F.get(e.pointerId);if(!old)return;const p=xy(e);
-if(F.size==1){if(!moved&&Math.hypot(p[0]-start[0],p[1]-start[1])<10)return;moved=true;
-if(drag){if(!drag.saved){snapshot();drag.saved=true}const d=[0,1].map(k=>Math.round((p[k]-start[k])/z/10)*10),mv=q=>[q[0]+d[0],q[1]+d[1]],w=drag.w;
-if(drag.end!='b')w.a=mv(drag.a);if(drag.end!='a')w.b=mv(drag.b);if(drag.end!='m')straighten(w,drag.end);F.set(e.pointerId,p);return draw()}
-ox+=p[0]-old[0];oy+=p[1]-old[1];F.set(e.pointerId,p)}
-else{const[d0,m0]=two();F.set(e.pointerId,p);const[d1,m1]=two();ox+=m1[0]-m0[0];oy+=m1[1]-m0[1];zoom(d1/d0,m1)}
-draw()};
-c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size)return;if(!moved)tap(e);else if(drag&&drag.saved){tidy(drag.w,drag.end=='m'?['a','b']:[drag.end]);drag.w.w=undefined;pick(s.x.indexOf(drag.w))}drag=null};
-c.onpointercancel=e=>F.delete(e.pointerId);
-c.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,xy(e));draw()};
-$('ok').onclick=()=>{
-const L=+$('len').value;if(!(L>0))return draw('Введите длину больше нуля, например 3250.');
-snapshot();if(dsel>=0)s.d[dsel][2]=L;else s.m[sel]=L;const bad=solve();sel=dsel=-1;fit();draw(bad?'Размеры не сходятся. Проверьте замеры или нажмите «Отменить».':'')};
-function opening(t){const[a,b]=walls()[sel],L=len(a,b),wd=+$('ow').value||(t=='d'?900:1200),off=$('of').value===''?(L-wd)/2:+$('of').value;
-if(wd<=0||off<0||off+wd>L+1)return draw('Проём не помещается на стене.');snapshot();s.o.push({w:sel,t,off,wd});$('ow').value=$('of').value='';draw()}
-$('th').onchange=()=>{const v=+$('th').value;if($('th').value!==''&&v>=0&&v<=2000){snapshot();if(sel>=0)s.tw[sel]=v;else{s.t=v;s.tw=[]}}draw()};
-$('wall').onclick=()=>{xm=[];dm=null;sel=dsel=xs=-1;draw()};
-$('xok').onclick=()=>{const w=s.x[xs],L=+$('xl').value,T=+$('xt').value;if(!(L>0&&T>0))return draw('Длина и толщина должны быть больше нуля.');
-const e=at(w.a,w.b,L),o=$('xo').value,side=walls()[w.w];if(o!==''&&!side)return draw('Отступ работает, только если стена начата на стене.');
-snapshot();w.b=e;w.t=T;if(side){if(o!==''){const n=at(side[0],side[1],+o+T/2),dx=n[0]-w.a[0],dy=n[1]-w.a[1];w.a=n;w.b=[e[0]+dx,e[1]+dy]}}xs=-1;draw()};
-$('xdoor').onclick=()=>{const w=s.x[xs],l=len(w.a,w.b),d=+$('xd').value||800,o=$('xp').value===''?(l-d)/2:+$('xp').value;
-if(d<=0||o<0||o+d>l+1)return draw('Дверь не помещается на стене.');snapshot();(w.o=w.o||[]).push([o,d]);$('xd').value=$('xp').value='';draw()};
-$('xdel').onclick=()=>{snapshot();s.x.splice(xs,1);xs=-1;draw()};
-$('line').onclick=()=>{if(!s.x.length)return draw('Внутренних стен пока нет.');snapshot();for(const w of s.x)tidy(w,['b','a']);xs=-1;draw('Внутренние стены выровнены.')};
-$('menu').onclick=()=>{menu=!menu;draw()};
-$('all').onclick=()=>{fit();draw()};
-$('door').onclick=()=>opening('d');$('win').onclick=()=>opening('w');
-$('h').onchange=()=>{const v=+$('h').value;if(v>0){snapshot();s.h=v}draw()};
-$('len').onkeydown=e=>{if(e.key=='Enter')$('ok').click()};
-$('undo').onclick=()=>{if(hist.length){s=JSON.parse(hist.pop());sel=dsel=xs=-1;dm=xm=null;norm();draw()}};
-$('clear').onclick=()=>{if(!armed){armed=true;return draw('Нажмите «Очистить» ещё раз, чтобы удалить план.')}
-armed=false;snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
-function ifc(){const o=[],add=x=>{o.push('#'+(o.length+1)+'='+x+';');return '#'+o.length};
-const AB='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$',gid=()=>"'"+Array.from({length:22},(_,i)=>AB[Math.floor(Math.random()*(i?64:4))]).join('')+"'";
-const n=v=>{const x=Math.round(v*100)/100;return Number.isInteger(x)?x+'.':String(x)},list=a=>'('+a.join(',')+')';
-const pt=(...c)=>add(`IFCCARTESIANPOINT(${list(c.map(n))})`),dir=(...c)=>add(`IFCDIRECTION(${list(c.map(n))})`);
-const up=dir(0,0,1),xdir=dir(1,0,0),ax=(p=pt(0,0,0),x=xdir)=>add(`IFCAXIS2PLACEMENT3D(${p},${up},${x})`);
-const person=add("IFCPERSON($,'User',$,$,$,$,$,$)"),org=add("IFCORGANIZATION($,'Obmer',$,$,$)"),po=add(`IFCPERSONANDORGANIZATION(${person},${org},$)`),app=add(`IFCAPPLICATION(${org},'1','Obmer','obmer')`),own=add(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,0)`);
-const mm=add('IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)'),m2=add('IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)'),m3=add('IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)'),rad=add('IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)'),units=add(`IFCUNITASSIGNMENT((${mm},${m2},${m3},${rad}))`);
-const ctx=add(`IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,0.01,${ax()},$)`),project=add(`IFCPROJECT(${gid()},${own},'Obmer',$,$,$,$,(${ctx}),${units})`);
-const place=(rel,a)=>add(`IFCLOCALPLACEMENT(${rel},${a||ax()})`);
-const sp=place('$'),site=add(`IFCSITE(${gid()},${own},'Site',$,$,${sp},$,$,.ELEMENT.,$,$,$,$,$)`);
-const bp=place(sp),bld=add(`IFCBUILDING(${gid()},${own},'Building',$,$,${bp},$,$,.ELEMENT.,$,$,$)`);
-const fp=place(bp),floor=add(`IFCBUILDINGSTOREY(${gid()},${own},'1',$,$,${fp},$,$,.ELEMENT.,0.)`);
-const agg=(a,b)=>add(`IFCRELAGGREGATES(${gid()},${own},$,$,${a},(${b}))`);agg(project,site);agg(site,bld);agg(bld,floor);
-const poly=p=>{const q=p.map(v=>add(`IFCCARTESIANPOINT((${n(v[0])},${n(v[1])}))`));return add(`IFCPOLYLINE(${list([...q,q[0]])})`)};
-const solid=(pts,h,z=0)=>{const area=pts.reduce((t,p,i)=>{const q=pts[(i+1)%pts.length];return t+p[0]*q[1]-q[0]*p[1]},0),prof=add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${poly(area<0?[...pts].reverse():pts)})`);return add(`IFCEXTRUDEDAREASOLID(${prof},${ax(pt(0,0,z))},${up},${n(h)})`)};
-const rep=(id,type,item)=>add(`IFCSHAPEREPRESENTATION(${ctx},'${id}','${type}',(${item}))`),shape=(...r)=>add(`IFCPRODUCTDEFINITIONSHAPE($,$,${list(r)})`);
-const box=(x0,x1,y0,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],items=[],mats={};
-const mat=add("IFCMATERIAL('Wall')");
-function wall(a,b,t,quad,y0,holes){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/L,-(b[1]-a[1])/L],A=[a[0],-a[1]];
-const loc=p=>{const x=p[0]-A[0],y=-p[1]-A[1];return[x*u[0]+y*u[1],y*u[0]-x*u[1]]};
-const pl=place(fp,ax(pt(A[0],A[1],0),dir(u[0],u[1],0)));
-const axis=add(`IFCPOLYLINE((${add('IFCCARTESIANPOINT((0.,0.))')},${add(`IFCCARTESIANPOINT((${n(L)},0.))`)}))`);
-const w=add(`IFCWALLSTANDARDCASE(${gid()},${own},'Wall',$,$,${pl},${shape(rep('Axis','Curve2D',axis),rep('Body','SweptSolid',solid(quad.map(loc),s.h)))},$)`);items.push(w);
-(mats[t+'_'+y0]=mats[t+'_'+y0]||{t,y0,w:[]}).w.push(w);
-for(const h of holes){const z=h.door?0:900,ht=Math.min(h.door?2100:1400,s.h-z);
-const op=place(pl,ax(pt(h.off,0,z))),opening=add(`IFCOPENINGELEMENT(${gid()},${own},'Opening',$,$,${op},${shape(rep('Body','SweptSolid',solid(box(0,h.wd,y0-1,y0+t+1),ht)))},$)`);
-add(`IFCRELVOIDSELEMENT(${gid()},${own},$,$,${w},${opening})`);
-const fill=add(`${h.door?'IFCDOOR':'IFCWINDOW'}(${gid()},${own},'${h.door?'Door':'Window'}',$,$,${place(op)},${shape(rep('Body','SweptSolid',solid(box(0,h.wd,y0+t/2-25,y0+t/2+25),ht)))},$,${n(ht)},${n(h.wd)})`);
-add(`IFCRELFILLSELEMENT(${gid()},${own},$,$,${opening},${fill})`);items.push(fill)}}
-faces().forEach((w,i)=>{if(!w.t)return;const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),q=w.sh(w.a);
-const left=(q[0]-w.a[0])*(w.b[1]-w.a[1])/L-(q[1]-w.a[1])*(w.b[0]-w.a[0])/L>0;
-wall(w.a,w.b,w.t,[w.a,w.b,w.o1,w.o0],left?0:-w.t,s.o.filter(h=>h.w==i).map(h=>({door:h.t=='d',off:h.off,wd:h.wd})))});
-for(const w of s.x)wall(w.a,w.b,w.t,rect(w),-w.t/2,doors(w).map(([off,wd])=>({door:true,off,wd})));
-for(const m of Object.values(mats)){const layer=add(`IFCMATERIALLAYER(${mat},${n(m.t)},$)`),set=add(`IFCMATERIALLAYERSET((${layer}),'Wall ${m.t}')`),use=add(`IFCMATERIALLAYERSETUSAGE(${set},.AXIS2.,.POSITIVE.,${n(m.y0)})`);add(`IFCRELASSOCIATESMATERIAL(${gid()},${own},$,$,${list(m.w)},${use})`)}
-add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${gid()},${own},$,$,${list(items)},${floor})`);
-if(s.closed){const room=add(`IFCSPACE(${gid()},${own},'1',$,$,${place(fp)},${shape(rep('Body','SweptSolid',solid(s.p.map(p=>[p[0],-p[1]]),s.h)))},'Room',.ELEMENT.,.INTERNAL.,$)`);agg(floor,room)}
-return["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');","FILE_NAME('obmer.ifc','"+new Date().toISOString().slice(0,19)+"',(''),(''),'','Obmer','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...o,"ENDSEC;","END-ISO-10303-21;"].join('\r\n')}
-function dxf(){const o=['0','SECTION','2','ENTITIES'];
-const L=(y,a,b)=>o.push(0,'LINE',8,y,10,a[0].toFixed(1),20,(-a[1]).toFixed(1),11,b[0].toFixed(1),21,(-b[1]).toFixed(1));
-const fc=faces();for(const[p,q]of union(solids()))L('WALLS',p,q);
-for(const[a,b,i]of walls()){const v=fc[i];if(!v.t)L('WALLS',a,b);
-for(const q of s.o.filter(q=>q.w==i)){const p=at(a,b,q.off),e=at(a,b,q.off+q.wd),y=q.t=='d'?'DOORS':'WINDOWS';L(y,p,e);if(v.t)L(y,v.sh(p),v.sh(e))}
-let r=Math.atan2(a[1]-b[1],b[0]-a[0])*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=180;
-const x=(a[0]+b[0])/2,y=-(a[1]+b[1])/2;
-o.push(0,'TEXT',8,'SIZES',10,x.toFixed(1),20,y.toFixed(1),40,120,1,len(a,b),50,r.toFixed(1),72,1,11,x.toFixed(1),21,y.toFixed(1))}
-for(const w of s.x)for(const x of doors(w)){const q=gap(w,x);L('DOORS',q[0],q[1]);L('DOORS',q[3],q[2])}
-o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
-$('save').hidden=false;
-$('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
-const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=document.createElement('a');l.href=u;l.download='obmer.ifc';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.ifc отправлен в «Загрузки».')};
-$('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
-const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-norm();onresize=()=>draw();fit();draw();
-</script></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Обмер — план помещений</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1d5fd1">
+  <link rel="icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #f2f5f7;
+      --ink: #16232e;
+      --grid: #d5dde3;
+      --ok: #0f7b5f;
+      --accent: #1d5fd1;
+      --panel: #ffffff;
+      --muted: #64748b;
+      --danger: #dc2626;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme=light]) {
+        --bg: #101a22;
+        --ink: #e6eef4;
+        --grid: #22333f;
+        --ok: #4cc9a4;
+        --accent: #75a7ff;
+        --panel: #18252f;
+        --muted: #94a3b8;
+        --danger: #f87171;
+        color-scheme: dark;
+      }
+    }
+    :root[data-theme=dark] {
+      --bg: #101a22;
+      --ink: #e6eef4;
+      --grid: #22333f;
+      --ok: #4cc9a4;
+      --accent: #75a7ff;
+      --panel: #18252f;
+      --muted: #94a3b8;
+      --danger: #f87171;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--grid);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .proj-btn {
+      flex: 1;
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--grid);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .rooms-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .rooms-bar::-webkit-scrollbar { display: none; }
+    .room-chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--grid);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .room-chip.active {
+      background: var(--accent);
+      color: var(--panel);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .room-chip.add {
+      border-style: dashed;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    canvas {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      touch-action: none;
+      display: block;
+    }
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--grid);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    div.row {
+      display: flex;
+      gap: 5px;
+    }
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--grid);
+      border-radius: 8px;
+      padding: 7px 6px;
+      min-width: 0;
+      font-size: 14px;
+    }
+    button {
+      flex: 1;
+      cursor: pointer;
+    }
+    input { flex: 2; }
+    #save, .btn-primary {
+      background: var(--accent);
+      color: var(--panel);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+    [hidden] { display: none !important; }
+    #more {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #info, #hint, label {
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    #info { font-weight: 600; color: var(--ok); }
+    #info:empty { display: none; }
+    .bar button { white-space: nowrap; }
+
+    /* Модальные окна */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal {
+      background: var(--panel);
+      width: 100%;
+      max-width: 540px;
+      max-height: 85vh;
+      border-radius: 16px 16px 0 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .modal-close {
+      flex: 0 0 auto;
+      padding: 4px 10px;
+    }
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px;
+      border: 1px solid var(--grid);
+      border-radius: 10px;
+      background: var(--bg);
+      gap: 8px;
+    }
+    .list-item.active {
+      border-color: var(--accent);
+    }
+    .list-item-info {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .list-item-title {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .list-item-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .summary-table th, .summary-table td {
+      border-bottom: 1px solid var(--grid);
+      padding: 6px 4px;
+      text-align: left;
+    }
+    .summary-table th { color: var(--muted); font-weight: 600; }
+    .summary-total { font-weight: 700; color: var(--ok); }
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <button class="proj-btn" id="btn-projects" title="Выбрать объект">📁 <span id="cur-project-name">Объект</span></button>
+      <button style="flex:0 0 auto;padding:7px 10px" id="btn-summary" title="Сводка по объекту">📊 Сводка</button>
+      <button style="flex:0 0 auto;padding:7px 10px" id="btn-notes" title="Заметки по объекту">📝</button>
+    </div>
+    <div class="rooms-bar" id="rooms-bar"></div>
+  </header>
+
+  <canvas id="c" aria-label="План"></canvas>
+
+  <footer>
+    <div id="info"></div>
+    <div id="hint" role="status"></div>
+
+    <div class="row" id="edit" hidden>
+      <input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм">
+      <button id="ok">Задать длину</button>
+    </div>
+
+    <div class="row" id="open" hidden>
+      <input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм">
+      <input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм">
+      <button id="door">Дверь</button>
+      <button id="win">Окно</button>
+    </div>
+
+    <div id="part" hidden>
+      <div class="row">
+        <input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм">
+        <input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм">
+        <input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм">
+      </div>
+      <div class="row" style="margin-top:5px">
+        <input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм">
+        <input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм">
+        <button id="xdoor">Дверь</button>
+      </div>
+      <div class="row" style="margin-top:5px">
+        <button id="xok">Применить</button>
+        <button id="xdel" class="btn-danger">Удалить стену</button>
+      </div>
+    </div>
+
+    <div id="more" hidden>
+      <div class="row" style="align-items:center">
+        <label for="h">Потолок</label>
+        <input id="h" type="number" inputmode="numeric">
+        <label for="th">Стена</label>
+        <input id="th" type="number" inputmode="numeric">
+      </div>
+      <div class="row">
+        <button id="line">Выровнять</button>
+        <button id="clear">Очистить</button>
+        <button id="save">DXF</button>
+        <button id="savei">IFC</button>
+      </div>
+    </div>
+
+    <div class="row bar">
+      <button id="wall">+ Стена</button>
+      <button id="all">Обзор</button>
+      <button id="undo" aria-label="Отменить">↶</button>
+      <button id="menu" aria-label="Меню">⋯</button>
+    </div>
+  </footer>
+
+  <!-- Модальное окно: Объекты и резервное копирование -->
+  <div class="modal-backdrop" id="modal-projects" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <span>Объекты замеров</span>
+        <button class="modal-close" data-close="modal-projects">✕</button>
+      </div>
+      <div class="row">
+        <input id="new-project-name" type="text" placeholder="Название объекта (напр. ЖК Озерный, кв. 42)">
+        <button id="add-project-btn" class="btn-primary" style="flex:0 0 auto;padding:7px 12px">+ Создать</button>
+      </div>
+      <div id="projects-list" style="display:flex;flex-direction:column;gap:8px"></div>
+      <hr style="border:0;border-top:1px solid var(--grid);width:100%;margin:4px 0">
+      <div style="font-size:12px;color:var(--muted)">Резервная копия всех объектов (JSON)</div>
+      <div class="row">
+        <button id="btn-export-json">⬇ Сохранить базу</button>
+        <button id="btn-import-json">⬆ Загрузить базу</button>
+        <input id="import-json-file" type="file" accept=".json" hidden>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Сводка площадей по объекту -->
+  <div class="modal-backdrop" id="modal-summary" hidden>
+    <div class="modal">
+      <div class="modal-header">
