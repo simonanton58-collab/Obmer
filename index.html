@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Обмер — план помещения</title>
+<title>OBMER — обмер помещений</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
-<meta name="claude:search" content="Обмерочный план на телефоне: точки стен ставятся пальцем, длины вводятся с дальномера, результат сохраняется в DXF для ArchiCAD.">
+<meta name="application-name" content="OBMER"><meta name="description" content="Обмер помещений, планы стен, проёмы и экспорт для Archicad.">
 <style>
 :root{--bg:#f2f5f7;--ink:#16232e;--grid:#d5dde3;--ok:#0f7b5f;--accent:#1d5fd1;--panel:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a22;--ink:#e6eef4;--grid:#22333f;--ok:#4cc9a4;--accent:#75a7ff;--panel:#18252f;color-scheme:dark}}
@@ -74,7 +74,7 @@ for(const[c,d]of walls().concat(s.x.filter(x=>x!=w).map(x=>[x.a,x.b]))){const vx
 const t=((c[0]-o[0])*vy-(c[1]-o[1])*vx)/cr,k=((c[0]-o[0])*u[1]-(c[1]-o[1])*u[0])/cr;if(k>-.02&&k<1.02&&t>50&&Math.abs(t-l)<200&&(best===null||Math.abs(t-l)<Math.abs(best-l)))best=t}
 if(best!==null)w[end]=[o[0]+u[0]*best,o[1]+u[1]*best]}
 const tidy=(w,ends)=>{for(const e of ends){straighten(w,e);attach(w,e)}};
-const snapshot=()=>hist.push(JSON.stringify(s));
+const snapshot=()=>{hist.push(JSON.stringify(s));if(hist.length>100)hist.shift()};
 function fit(){if(s.p.length<2)return;const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
 z=Math.min((c.clientWidth-90)/w,(c.clientHeight-90)/h,.2);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
 function draw(msg){
@@ -220,9 +220,13 @@ const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=doc
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+const APP_VERSION=2;
 const empty=()=>({p:[],closed:false,m:[]}),obj=(name,first)=>({name,notes:'',rooms:[{name:'План 1',s:first||empty()}]});
 let db;try{db=JSON.parse(localStorage.getItem('obmer-db'))}catch(e){}
-if(!db||!db.list)db={i:0,j:0,list:[obj('Объект 1',s)]};
+if(!db||!Array.isArray(db.list)||!db.list.length)db={version:APP_VERSION,i:0,j:0,list:[obj('Объект 1',s)]};
+db.version=APP_VERSION;db.i=Math.max(0,Math.min(Number(db.i)||0,db.list.length-1));
+if(!Array.isArray(db.list[db.i].rooms)||!db.list[db.i].rooms.length)db.list[db.i].rooms=[{name:'План 1',s:empty()}];
+db.j=Math.max(0,Math.min(Number(db.j)||0,db.list[db.i].rooms.length-1));
 const P=()=>db.list[db.i];s=P().rooms[db.j].s;
 function save(){P().rooms[db.j].s=s;try{localStorage.setItem('obmer-db',JSON.stringify(db))}catch(e){$('hint').textContent='Не удалось сохранить на телефоне. Сделайте резервную копию.'}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -244,11 +248,11 @@ $('body').onclick=e=>{const d=e.target.dataset;if(d.o!==undefined){go(+d.o,0);dl
 if(d.a=='new'){const n=prompt('Название объекта');if(n){db.list.push(obj(n));go(db.list.length-1,0);projects()}}
 if(d.a=='name'){const n=prompt('Новое название',P().name);if(n){P().name=n;save();bar();projects()}}
 if(d.a=='del'){if(!confirm('Удалить объект «'+P().name+'» со всеми планами?'))return;db.list.splice(db.i,1);if(!db.list.length)db.list.push(obj('Объект 1'));go(0,0);projects()}
-if(d.a=='out'){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='obmer-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+if(d.a=='out'){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='OBMER-backup.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000)}
 if(d.a=='in')$('file').click()};
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
-try{const v=JSON.parse(await f.text());if(!v.list.length||!v.list.every(o=>o.rooms.length&&o.rooms.every(r=>Array.isArray(r.s.p))))throw 0;
-if(!confirm('Заменить все объекты данными из копии?'))return;db=v;go(0,0);dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
+try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.list)||!v.list.length||!v.list.every(o=>o&&Array.isArray(o.rooms)&&o.rooms.length&&o.rooms.every(r=>r&&r.s&&Array.isArray(r.s.p))))throw 0;
+if(!confirm('Заменить все объекты данными из копии?'))return;db=v;db.version=APP_VERSION;db.i=0;db.j=0;go(0,0);save();dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
 bar();
 const OH=o=>o.ht??(o.t=='d'?2100:1400),OS=o=>o.sill??(o.t=='d'?0:900);
 function elevation(i){const w=walls()[i];if(!w)return'';const L=len(w[0],w[1]),H=s.h,f=Math.max(L,H)/28,T=(x,y,t)=>`<text x="${x}" y="${y}" font-size="${f}" text-anchor="middle" fill="currentColor">${t}</text>`;
