@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8">
+<html lang="ru" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OBMER — обмер помещений</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OBMER"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="application-name" content="OBMER"><meta name="description" content="Обмер помещений, планы стен, проёмы и экспорт для Archicad.">
 <style>
-:root{--bg:#f2f5f7;--ink:#16232e;--grid:#d5dde3;--ok:#0f7b5f;--accent:#1d5fd1;--panel:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+:root{--bg:#f2f5f7;--ink:#16232e;--grid:#d5dde3;--ok:#0f7b5f;--accent:#1d5fd1;--panel:#fff;--muted:#7d8b96;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a22;--ink:#e6eef4;--grid:#22333f;--ok:#4cc9a4;--accent:#75a7ff;--panel:#18252f;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#101a22;--ink:#e6eef4;--grid:#22333f;--ok:#4cc9a4;--accent:#75a7ff;--panel:#18252f;color-scheme:dark}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
@@ -83,35 +83,20 @@ const tidy=(w,ends)=>{for(const e of ends){straighten(w,e);attach(w,e)}};
 function refreshWallAnchor(w){const W=walls();let best=-1,dist=Infinity;for(let i=0;i<W.length;i++){const[a,b]=W[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((w.a[0]-a[0])*dx+(w.a[1]-a[1])*dy)/ll)),px=a[0]+dx*t,py=a[1]+dy*t,d=Math.hypot(w.a[0]-px,w.a[1]-py);if(d<dist){dist=d;best=i}}w.w=dist<=180?best:undefined;}
 const snapshot=()=>{hist.push(JSON.stringify(s));if(hist.length>100)hist.shift()};
 function fit(){if(s.p.length<2)return;const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
-z=Math.min((c.clientWidth-90)/w,(c.clientHeight-90)/h,.2);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
+z=Math.min((c.clientWidth-150)/w,(c.clientHeight-150)/h,.2);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
 function outerWallDims(){
-const W=walls(),F=faces(),out=[];
-for(const [a,b,i] of W){
-const f=F[i];if(!f)continue;
-const dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
-// The face offset points to the exterior of the room; keep dimensions outside the wall body.
-let nx=(f.o0[0]-a[0])/(f.t||1),ny=(f.o0[1]-a[1])/(f.t||1),nl=Math.hypot(nx,ny)||1;
-nx/=nl;ny/=nl;
-const off=Math.max(500,(f.t||0)+260),A=[a[0]+nx*off,a[1]+ny*off],B=[b[0]+nx*off,b[1]+ny*off];
-out.push({id:'outer:'+i,a:A,b:B,ea:[a[0]+nx*70,a[1]+ny*70],eb:[b[0]+nx*70,b[1]+ny*70],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2],labelOffset:90});
-}
+const W=walls(),out=[],k=1/(z||.06),n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
+for(const[a,b,i]of W){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<50)continue;
+const u=[(b[0]-a[0])/L,(b[1]-a[1])/L],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t??0;
+const cuts=[0,L];for(const o of s.o.filter(o=>o.w===i))cuts.push(o.off,o.off+o.wd);
+for(const x of s.x||[])for(const p of[x.a,x.b]){const d=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];if(d>50&&d<L-50&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<180)cuts.push(d)}
+const q=cuts.sort((x,y)=>x-y).filter((v,j,A)=>!j||v-A[j-1]>40);
+const add=(id,from,to,off)=>{const p=at(a,b,from),e=at(a,b,to),sh=(v,d)=>[v[0]+nv[0]*d,v[1]+nv[1]*d];out.push({id,a:sh(p,off),b:sh(e,off),ea:sh(p,t+4*k),eb:sh(e,t+4*k),value:Math.round(to-from)})};
+const chain=q.length>2;if(chain)q.slice(1).forEach((v,j)=>add('c2:'+i+':'+j,q[j],v,t+20*k));
+add('o2:'+i,0,L,t+(chain?44:20)*k)}
 return out;
 }
-function innerWallDims(){
-const W=walls(),F=faces(),out=[];
-for(let xi=0;xi<(s.x||[]).length;xi++){
-const x=s.x[xi],i=x.w;if(!Number.isInteger(i)||!W[i]||!F[i])continue;
-const [a,b]=W[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
-const t=Math.max(0,Math.min(1,((x.a[0]-a[0])*dx+(x.a[1]-a[1])*dy)/(ll*ll)));
-const foot=[a[0]+dx*t,a[1]+dy*t];
-if(Math.hypot(x.a[0]-foot[0],x.a[1]-foot[1])>180)continue;
-const n=[(F[i].o0[0]-a[0])/(F[i].t||1),(F[i].o0[1]-a[1])/(F[i].t||1)],off=250;
-const shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off],A=shift(a),M=shift(foot),B=shift(b);
-if(len(A,M)>50)out.push({id:'innerwall:'+xi+':left',a:A,b:M,ea:a,eb:foot,value:len(a,foot),mid:[(A[0]+M[0])/2,(A[1]+M[1])/2]});
-if(len(M,B)>50)out.push({id:'innerwall:'+xi+':right',a:M,b:B,ea:foot,eb:b,value:len(foot,b),mid:[(M[0]+B[0])/2,(M[1]+B[1])/2]});
-}
-return out;
-}
+function innerWallDims(){return[]}
 
 // Dimensions along inner-wall segments and clear gaps between parallel inner walls.
 function innerSegmentDims(){
@@ -120,7 +105,6 @@ for(let i=0;i<X.length;i++){
  const w=X[i],dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],L=Math.hypot(dx,dy);if(L<50)continue;
  const u=[dx/L,dy/L],n=[-u[1],u[0]],off=(w.t||100)/2+180;
  const A=[w.a[0]+n[0]*off,w.a[1]+n[1]*off],B=[w.b[0]+n[0]*off,w.b[1]+n[1]*off];
- out.push({id:'segment:'+i,a:A,b:B,ea:w.a,eb:w.b,value:Math.round(L),kind:'length'});
  for(let j=i+1;j<X.length;j++){
   const v=X[j],vx=v.b[0]-v.a[0],vy=v.b[1]-v.a[1],VL=Math.hypot(vx,vy);if(VL<50)continue;
   const vu=[vx/VL,vy/VL],cross=Math.abs(u[0]*vu[1]-u[1]*vu[0]);if(cross>.035)continue;
@@ -144,30 +128,17 @@ function openingDims(){
   const shift=p=>[p[0]+normal[0]*offset,p[1]+normal[1]*offset];
   out.push({id,a:shift(a),b:shift(b),ea:baseA,eb:baseB,value,kind:'opening'});
  };
- for(let i=0;i<walls().length;i++){
-  const [a,b]=walls()[i],L=len(a,b),dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
-  const n=[-dy/ll,dx/ll],items=(s.o||[]).filter(o=>o.w===i).sort((x,y)=>x.off-y.off);
-  if(!items.length)continue;
-  let cursor=0;
-  for(let j=0;j<items.length;j++){
-   const o=items[j],start=Math.max(cursor,o.off),end=Math.min(L,o.off+o.wd);
-   if(start-cursor>40)add(`opening:${i}:${j}:before`,at(a,b,cursor),at(a,b,start),at(a,b,cursor),at(a,b,start),Math.round(start-cursor),n,Math.max(300,(s.tw[i]??s.t??100)+230));
-   if(end-start>40)add(`opening:${i}:${j}:width`,at(a,b,start),at(a,b,end),at(a,b,start),at(a,b,end),Math.round(end-start),n,Math.max(300,(s.tw[i]??s.t??100)+230));
-   cursor=Math.max(cursor,end);
-  }
-  if(L-cursor>40)add(`opening:${i}:after`,at(a,b,cursor),at(a,b,L),at(a,b,cursor),at(a,b,L),Math.round(L-cursor),n,Math.max(300,(s.tw[i]??s.t??100)+230));
- }
  for(let i=0;i<(s.x||[]).length;i++){
   const w=s.x[i],L=len(w.a,w.b),dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],ll=Math.hypot(dx,dy)||1,n=[-dy/ll,dx/ll];
   const items=(w.o||[]).slice().sort((x,y)=>x[0]-y[0]);if(!items.length)continue;
   let cursor=0;
   for(let j=0;j<items.length;j++){
-   const [off,width]=items[j],start=Math.max(cursor,off),end=Math.min(L,off+width),shift=Math.max(300,(w.t||100)+230);
+   const [off,width]=items[j],start=Math.max(cursor,off),end=Math.min(L,off+width),shift=(w.t||100)/2+20/(z||.06);
    if(start-cursor>40)add(`xopening:${i}:${j}:before`,at(w.a,w.b,cursor),at(w.a,w.b,start),at(w.a,w.b,cursor),at(w.a,w.b,start),Math.round(start-cursor),n,shift);
    if(end-start>40)add(`xopening:${i}:${j}:width`,at(w.a,w.b,start),at(w.a,w.b,end),at(w.a,w.b,start),at(w.a,w.b,end),Math.round(end-start),n,shift);
    cursor=Math.max(cursor,end);
   }
-  if(L-cursor>40)add(`xopening:${i}:after`,at(w.a,w.b,cursor),at(w.a,w.b,L),at(w.a,w.b,cursor),at(w.a,w.b,L),Math.round(L-cursor),n,Math.max(300,(w.t||100)+230));
+  if(L-cursor>40)add(`xopening:${i}:after`,at(w.a,w.b,cursor),at(w.a,w.b,L),at(w.a,w.b,cursor),at(w.a,w.b,L),Math.round(L-cursor),n,(w.t||100)/2+20/(z||.06));
  }
  return out;
 }
@@ -195,29 +166,7 @@ function snapInteriorWall(w,ends){
 // current geometry/zoom and never overwrite the user's manual adjustments.
 let autoDimOffsets={};
 function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
-function updateAutoDimOffsets(defs=allDimensionDefs()){
- const placed=[],result={},step=Math.max(180,38/(z||.06));
- const ordered=defs.map((d,i)=>({d,i})).sort((a,b)=>{
-  const rank=d=>d.kind==='gap'?2:d.id.startsWith('segment:')?1:d.id.startsWith('innerwall:')?1:0;
-  return rank(a.d)-rank(b.d)||a.i-b.i;
- });
- for(const {d} of ordered){
-  const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
-  const manual=Number(s.dimOffsets?.[d.id])||0;
-  const base=[(d.a[0]+d.b[0])/2+n[0]*(d.labelOffset||0),(d.a[1]+d.b[1])/2+n[1]*(d.labelOffset||0)];
-  const width=Math.max(34,String(d.value).length*8+14),height=23;
-  const candidates=[0,1,-1,2,-2,3,-3,4,-4,5,-5].map(k=>k*step);
-  let chosen=0;
-  for(const candidate of candidates){
-   const center=scr([base[0]+n[0]*(manual+candidate),base[1]+n[1]*(manual+candidate)]);
-   const box={x:center[0]-width/2,y:center[1]-height/2,w:width,h:height};
-   const collision=placed.some(p=>box.x<p.x+p.w+5&&box.x+box.w+5>p.x&&box.y<p.y+p.h+5&&box.y+box.h+5>p.y);
-   if(!collision){chosen=candidate;placed.push(box);break}
-  }
-  result[d.id]=chosen;
- }
- autoDimOffsets=result;
-}
+function updateAutoDimOffsets(){autoDimOffsets={}}
 function dimLayout(d){
  const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
  const off=(Number(s.dimOffsets?.[d.id])||0)+(Number(autoDimOffsets[d.id])||0),shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off];
@@ -247,7 +196,11 @@ for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.
 g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
 }
 const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
-const dimLabel=(value,p,col,angle=0)=>{const q=scr(p),txt=String(value);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(txt).width+10;g.fillStyle=css('--bg');g.fillRect(-tw/2,-9,tw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-tw/2,-9,tw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore()};
+const boxes=[];
+const dimLabel=(value,p,col,angle=0,room=1e9)=>{const q=scr(p),txt=String(value);g.font='12px system-ui';const bw=g.measureText(txt).width+10;
+if(angle>Math.PI/2+.01)angle-=Math.PI;else if(angle<=-Math.PI/2+.01)angle+=Math.PI;
+const c1=Math.abs(Math.cos(angle)),s1=Math.abs(Math.sin(angle)),W1=bw*c1+18*s1,H1=bw*s1+18*c1,box=[q[0]-W1/2,q[1]-H1/2,q[0]+W1/2,q[1]+H1/2];
+if(room<bw+2||boxes.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return;boxes.push(box);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(txt).width+10;g.fillStyle=css('--bg');g.fillRect(-tw/2,-9,tw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-tw/2,-9,tw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore()};
 // Размерные линии можно перемещать пальцем за подпись; выносы остаются привязаны к геометрии.
 const paintDim=(d,col,width=1.2)=>{
  const q=dimLayout(d),A=scr(q.a),B=scr(q.b),EA=scr(q.ea),EB=scr(q.eb);
@@ -257,9 +210,9 @@ const paintDim=(d,col,width=1.2)=>{
  g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();
  g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
  g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
- dimLabel(d.value,q.mid,col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]));
+ dimLabel(d.value,q.mid,col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]),l);
 };
-for(const d of outerWallDims())paintDim(d,css('--ink'));
+for(const d of outerWallDims().sort((a,b)=>b.id[0]=='o'?1:-1))paintDim(d,d.id[0]=='o'?css('--ink'):css('--accent'));
 for(const d of innerWallDims())paintDim(d,css('--accent'));
 for(const d of innerSegmentDims())paintDim(d,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
 for(const d of openingDims())paintDim(d,css('--muted'),1.1);
@@ -270,7 +223,7 @@ if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...sc
 let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
 const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
 $('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
-s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}const m=scr([(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2]);g.fillText(len(w.a,w.b),m[0],m[1]-9);
+s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}{const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])||1,o=w.t/2+13/z,m=[(w.a[0]+w.b[0])/2+(w.b[1]-w.a[1])/L*o,(w.a[1]+w.b[1])/2-(w.b[0]-w.a[0])/L*o];dimLabel(len(w.a,w.b),m,col,Math.atan2(w.b[1]-w.a[1],w.b[0]-w.a[0]),L*z)}
 for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
