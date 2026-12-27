@@ -17,7 +17,8 @@ button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid va
 button{flex:1}input{flex:2}#save{background:var(--accent);color:var(--panel);border-color:var(--accent)}
 [hidden]{display:none!important}
 footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-size:14px}#more{display:flex;flex-direction:column;gap:5px}#info,#hint,label{font-size:12px;line-height:1.3}#info:empty{display:none}.bar button{white-space:nowrap}
-.top{padding:6px;background:var(--panel)}select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--grid);border-radius:8px;min-width:0}select{flex:1}#room,#sum,#photos{flex:0 0 auto;padding-inline:12px}#proj{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}dialog{width:94%;max-height:85%;color:var(--ink);background:var(--panel);border:1px solid var(--grid);border-radius:12px}#body{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}#shut{width:100%}table{border-collapse:collapse;font-size:12px}td,th{border-bottom:1px solid var(--grid);padding:5px 3px;text-align:left}
+.top{padding:6px;background:var(--panel)}select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--grid);border-radius:8px;min-width:0}select{flex:1}#room,#sum,#photos{flex:0 0 auto;padding-inline:12px}
+#bt.connected{border-color:var(--ok);color:var(--ok)}.toolnote{font-size:12px;opacity:.8;line-height:1.35}.measurebox{display:flex;gap:6px;align-items:center}.measurebox input{width:100%;min-width:0}.blelog{max-height:150px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11px ui-monospace,monospace;background:var(--bg);padding:8px;border-radius:8px}#proj{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}dialog{width:94%;max-height:85%;color:var(--ink);background:var(--panel);border:1px solid var(--grid);border-radius:12px}#body{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}#shut{width:100%}table{border-collapse:collapse;font-size:12px}td,th{border-bottom:1px solid var(--grid);padding:5px 3px;text-align:left}
 #print{display:none}@media print{:root{--ink:#000;color-scheme:light}html,body{height:auto;display:block;background:#fff;color:#000}body>*{display:none!important}#print{display:block!important}#print img{max-width:100%;max-height:120mm}#print svg{break-inside:avoid;max-height:110mm}}
 </style></head><body>
 <div class="row top"><button id="proj"></button><select id="rooms" aria-label="План"></select><button id="room" aria-label="Добавить план">+</button><button id="photos">Фото</button><button id="sum">Сводка</button></div>
@@ -32,7 +33,7 @@ footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-siz
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
 <div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
 <div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
-<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div></div>
+<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button></div></div>
 <div class="row bar"><button id="wall">+ Стена</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
 </footer>
 <script>
@@ -42,7 +43,7 @@ try{const v=JSON.parse(localStorage.getItem('obmer'));if(v&&v.p)s=v}catch(e){}
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
 const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-const norm=()=>{s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
+const norm=()=>{s.schema=2;s.units='mm';s.meta=s.meta||{name:'',notes:''};s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
 function faces(){const n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
 const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t,sh=p=>[p[0]+nv[0]*t,p[1]+nv[1]*t];return{a,b,u,t,sh,o0:sh(a),o1:sh(b)}});
 f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
@@ -87,8 +88,8 @@ const dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
 // The face offset points to the exterior of the room; keep dimensions outside the wall body.
 let nx=(f.o0[0]-a[0])/(f.t||1),ny=(f.o0[1]-a[1])/(f.t||1),nl=Math.hypot(nx,ny)||1;
 nx/=nl;ny/=nl;
-const off=Math.max(350,(f.t||0)+180),A=[a[0]+nx*off,a[1]+ny*off],B=[b[0]+nx*off,b[1]+ny*off];
-out.push({a:A,b:B,ea:[a[0]+nx*35,a[1]+ny*35],eb:[b[0]+nx*35,b[1]+ny*35],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2]});
+const off=Math.max(500,(f.t||0)+260),A=[a[0]+nx*off,a[1]+ny*off],B=[b[0]+nx*off,b[1]+ny*off];
+out.push({a:A,b:B,ea:[a[0]+nx*70,a[1]+ny*70],eb:[b[0]+nx*70,b[1]+ny*70],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2]});
 }
 return out;
 }
@@ -107,6 +108,30 @@ if(len(M,B)>50)out.push({a:M,b:B,value:len(foot,b),mid:[(M[0]+B[0])/2,(M[1]+B[1]
 }
 return out;
 }
+
+// Dimensions along inner-wall segments and clear gaps between parallel inner walls.
+function innerSegmentDims(){
+const X=s.x||[],out=[];
+for(let i=0;i<X.length;i++){
+ const w=X[i],dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],L=Math.hypot(dx,dy);if(L<50)continue;
+ const u=[dx/L,dy/L],n=[-u[1],u[0]],off=(w.t||100)/2+180;
+ const A=[w.a[0]+n[0]*off,w.a[1]+n[1]*off],B=[w.b[0]+n[0]*off,w.b[1]+n[1]*off];
+ out.push({a:A,b:B,ea:w.a,eb:w.b,value:Math.round(L),kind:'length'});
+ for(let j=i+1;j<X.length;j++){
+  const v=X[j],vx=v.b[0]-v.a[0],vy=v.b[1]-v.a[1],VL=Math.hypot(vx,vy);if(VL<50)continue;
+  const vu=[vx/VL,vy/VL],cross=Math.abs(u[0]*vu[1]-u[1]*vu[0]);if(cross>.035)continue;
+  const sep=(v.a[0]-w.a[0])*n[0]+(v.a[1]-w.a[1])*n[1];if(Math.abs(sep)<50)continue;
+  const p0=(v.a[0]-w.a[0])*u[0]+(v.a[1]-w.a[1])*u[1],p1=(v.b[0]-w.a[0])*u[0]+(v.b[1]-w.a[1])*u[1];
+  const lo=Math.max(0,Math.min(p0,p1)),hi=Math.min(L,Math.max(p0,p1));if(hi-lo<80)continue;
+  const t=(lo+hi)/2,base=[w.a[0]+u[0]*t,w.a[1]+u[1]*t],sign=Math.sign(sep);
+  const half1=(w.t||100)/2,half2=(v.t||100)/2;
+  const start=[base[0]+n[0]*half1*sign,base[1]+n[1]*half1*sign];
+  const end=[base[0]+n[0]*(Math.abs(sep)-half2)*sign,base[1]+n[1]*(Math.abs(sep)-half2)*sign];
+  if(Math.hypot(end[0]-start[0],end[1]-start[1])>60)out.push({a:start,b:end,ea:start,eb:end,value:Math.round(Math.abs(sep)-half1-half2),kind:'gap'});
+ }
+}
+return out;
+}
 function draw(msg){
 const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 c.width=W*d;c.height=H*d;g.scale(d,d);
@@ -120,6 +145,7 @@ for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.
 g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
 }
 const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
+const dimLabel=(value,p,col,angle=0)=>{const q=scr(p),txt=String(value);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(txt).width+10;g.fillStyle=css('--bg');g.fillRect(-tw/2,-9,tw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-tw/2,-9,tw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore()};
 // Размеры наружного контура вынесены за помещение; выносные линии привязаны к углам стен.
 for(const d of outerWallDims()){
 line(d.ea,d.a,css('--muted'),1);line(d.eb,d.b,css('--muted'),1);line(d.a,d.b,css('--ink'),1.2);
@@ -127,8 +153,7 @@ const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[
 g.strokeStyle=css('--ink');g.lineWidth=1.2;g.beginPath();
 g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
 g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
-const m=scr(d.mid);g.fillStyle=css('--ink');g.font='12px system-ui';g.textAlign='center';
-g.fillText(String(d.value),m[0]-dy/l*9,m[1]+dx/l*9);
+const m=[d.mid[0]-dy/l*90,d.mid[1]+dx/l*90];dimLabel(d.value,m,css('--ink'),Math.atan2(dy,dx));
 }
 g.font='14px system-ui';
 // Размеры внутренних стен вдоль опорной наружной стены: от примыкания до обоих углов.
@@ -138,8 +163,18 @@ const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[
 g.strokeStyle=css('--accent');g.lineWidth=1.2;g.beginPath();
 g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
 g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
-const m=scr(d.mid);g.fillStyle=css('--accent');g.font='12px system-ui';g.textAlign='center';
-g.fillText(String(d.value),m[0],m[1]-5);
+dimLabel(d.value,d.mid,css('--accent'),Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]));
+}
+g.font='14px system-ui';
+// Each inner wall gets a dimension along its run; parallel inner walls get a clear-gap dimension.
+for(const d of innerSegmentDims()){
+ line(d.ea,d.a,css('--muted'),1);line(d.eb,d.b,css('--muted'),1);
+ line(d.a,d.b,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
+ const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*4,dx/l*4];
+ g.strokeStyle=d.kind==='gap'?css('--ok'):css('--accent');g.lineWidth=1.2;g.beginPath();
+ g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
+ g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
+ dimLabel(d.value,[(d.a[0]+d.b[0])/2,(d.a[1]+d.b[1])/2],d.kind==='gap'?css('--ok'):css('--accent'),Math.atan2(dy,dx));
 }
 g.font='14px system-ui';
 for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
@@ -276,6 +311,11 @@ for(const d of innerWallDims()){
 L('DIMENSIONS',d.a,d.b);
 o.push(0,'TEXT',8,'DIMENSIONS',10,d.mid[0].toFixed(1),20,(-d.mid[1]).toFixed(1),40,100,1,String(d.value),72,1,11,d.mid[0].toFixed(1),21,(-d.mid[1]).toFixed(1));
 }
+for(const d of innerSegmentDims()){
+L('DIMENSIONS',d.ea,d.a);L('DIMENSIONS',d.eb,d.b);L('DIMENSIONS',d.a,d.b);
+const mx=(d.a[0]+d.b[0])/2,my=(d.a[1]+d.b[1])/2;
+o.push(0,'TEXT',8,'DIMENSIONS',10,mx.toFixed(1),20,(-my).toFixed(1),40,100,1,String(d.value),72,1,11,mx.toFixed(1),21,(-my).toFixed(1));
+}
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
 $('save').hidden=false;
 $('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
@@ -283,11 +323,11 @@ const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=doc
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-const APP_VERSION=4;
+const APP_VERSION=6;
 const empty=()=>({p:[],closed:false,m:[]}),obj=(name,first)=>({name,notes:'',rooms:[{name:'План 1',s:first||empty()}]});
 let db;try{db=JSON.parse(localStorage.getItem('obmer-db'))}catch(e){}
 if(!db||!Array.isArray(db.list)||!db.list.length)db={version:APP_VERSION,i:0,j:0,list:[obj('Объект 1',s)]};
-db.version=APP_VERSION;db.i=Math.max(0,Math.min(Number(db.i)||0,db.list.length-1));
+db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[]}}));db.i=Math.max(0,Math.min(Number(db.i)||0,db.list.length-1));
 if(!Array.isArray(db.list[db.i].rooms)||!db.list[db.i].rooms.length)db.list[db.i].rooms=[{name:'План 1',s:empty()}];
 db.j=Math.max(0,Math.min(Number(db.j)||0,db.list[db.i].rooms.length-1));
 const P=()=>db.list[db.i];s=P().rooms[db.j].s;
@@ -299,6 +339,58 @@ function stats(r){const p=r.p,n=p.length;if(!r.closed)return null;
 const A=Math.abs(p.reduce((t,a,i)=>{const b=p[(i+1)%n];return t+a[0]*b[1]-b[0]*a[1]},0))/2e6-(r.x||[]).reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6,L=p.reduce((t,a,i)=>t+len(a,p[(i+1)%n]),0)/1000,V=(r.o||[]).reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
 return[A,L,L*(r.h||2700)/1000-V]}
 const dlg=$('dlg'),show=html=>{$('body').innerHTML=html;if(!dlg.open)dlg.showModal()};
+// Bluetooth rangefinder bridge. It discovers GATT services and exposes raw notifications;
+// proprietary payload decoding is deliberately kept separate until a device protocol is verified.
+let bleDevice=null,bleServer=null,bleLog=[],bleLastText='';
+const bleUUIDs=['device_information','battery_service'];
+const hexView=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).map(x=>x.toString(16).padStart(2,'0')).join(' ');
+function bleStatus(t){const el=$('blestatus');if(el)el.textContent=t}
+function bleRender(){
+ const el=$('blelog');if(el)el.textContent=bleLog.slice(-14).join('\n')||'Пока нет данных.';
+ const b=$('bt');if(b)b.classList.toggle('connected',!!(bleDevice&&bleServer&&bleServer.connected));
+}
+function bleLogAdd(t){bleLog.push(new Date().toLocaleTimeString()+'  '+t);bleRender()}
+function blePayload(e){
+ const v=e.target.value,bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength),hex=hexView(v);
+ let text='';try{text=new TextDecoder().decode(bytes).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').trim()}catch{}
+ bleLastText=text;bleLogAdd('Уведомление '+e.target.uuid+': '+(text||hex));
+ // Only suggest a value for readable text payloads. Binary payloads remain visible as raw hex.
+ if(text){const m=text.match(/(?:^|[^\d])(\d+(?:[.,]\d+)?)\s*(mm|мм|cm|см|m|м)?(?:$|[^a-zа-я])/i);if(m){let n=Number(m[1].replace(',','.'));const u=(m[2]||'mm').toLowerCase();if(['cm','см'].includes(u))n*=10;if(['m','м'].includes(u))n*=1000;if(Number.isFinite(n)&&n>0&&n<100000){const inp=$('blemm');if(inp)inp.value=Math.round(n);bleStatus('Получено значение-кандидат: '+Math.round(n)+' мм. Проверьте и нажмите «Вставить».')}}}
+}
+async function bleConnect(){
+ if(!navigator.bluetooth)return bleStatus('Web Bluetooth недоступен. Открой OBMER по HTTPS в Chrome на Android.');
+ try{
+  const custom=$('bleuuid')?.value.trim();const optional=[...bleUUIDs];if(custom)optional.push(custom);
+  bleStatus('Выбери дальномер в системном окне Bluetooth…');
+  bleDevice=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:optional});
+  bleDevice.addEventListener('gattserverdisconnected',()=>{bleServer=null;bleStatus('Дальномер отключён.');bleLogAdd('Соединение закрыто');bleRender()});
+  bleStatus('Подключение к '+bleDevice.name+'…');bleServer=await bleDevice.gatt.connect();
+  bleStatus('Подключено: '+(bleDevice.name||'без имени')+'. Ищу сервисы…');bleLogAdd('Подключено к '+(bleDevice.name||bleDevice.id));
+  const services=await bleServer.getPrimaryServices();let found=0;
+  for(const service of services){
+   bleLogAdd('Сервис: '+service.uuid);
+   let chars=[];try{chars=await service.getCharacteristics()}catch(err){bleLogAdd('Нет доступа к характеристикам: '+err.message);continue}
+   for(const ch of chars){const props=Object.keys(ch.properties).filter(k=>ch.properties[k]);bleLogAdd('  '+ch.uuid+' ['+props.join(', ')+']');
+    if(ch.properties.notify||ch.properties.indicate){try{ch.addEventListener('characteristicvaluechanged',blePayload);await ch.startNotifications();found++}catch(err){bleLogAdd('  Подписка не удалась: '+err.message)}}
+    else if(ch.properties.read){try{const v=await ch.readValue();bleLogAdd('  READ '+hexView(v))}catch(err){bleLogAdd('  Чтение не удалось: '+err.message)}}
+   }
+  }
+  bleStatus(found?'Подключено. Активных потоков данных: '+found+'.':'Подключено, но уведомляемых характеристик не найдено. Нужен профиль протокола устройства.');bleRender();
+ }catch(err){bleStatus(err.name==='NotFoundError'?'Устройство не выбрано.':(err.message||'Не удалось подключиться.'));bleLogAdd('Ошибка: '+err.message)}
+}
+function bleDialog(){
+ show(`<b>Подключение дальномера</b><div class="toolnote">OBMER ищет BLE-устройства, подключается и показывает доступные GATT-сервисы и данные. Для автоматического измерения потребуется проверить протокол конкретной модели.</div><label>UUID пользовательского сервиса (если известен)<input id="bleuuid" placeholder="Например: 0000xxxx-0000-1000-8000-00805f9b34fb" style="width:100%"></label><div class="row"><button id="bleconnect">Найти и подключить</button><button id="bledisconnect">Отключить</button></div><div id="blestatus" class="toolnote">Не подключено.</div><div class="blelog" id="blelog">Пока нет данных.</div><b>Вставить измерение</b><div class="measurebox"><input id="blemm" type="number" inputmode="decimal" placeholder="Расстояние, мм"><button id="bleapply">Вставить в стену</button></div><div class="toolnote">Сначала выбери стену на плане. Для внутренней стены выбери её нажатием. Значение проверяй перед применением.</div>`);
+ $('bleconnect').onclick=bleConnect;
+ $('bledisconnect').onclick=()=>{if(bleDevice?.gatt?.connected)bleDevice.gatt.disconnect();bleServer=null;bleStatus('Отключено.');bleRender()};
+ $('bleapply').onclick=()=>{const v=Number($('blemm').value);if(!(v>0&&v<100000))return bleStatus('Введите корректную длину в миллиметрах.');
+  if(xs>=0){const w=s.x[xs];snapshot();w.b=at(w.a,w.b,v);tidy(w,['b']);refreshWallAnchor(w);draw('Измерение '+Math.round(v)+' мм применено к внутренней стене.');}
+  else if(sel>=0){snapshot();s.m[sel]=Math.round(v);solve();draw('Измерение '+Math.round(v)+' мм применено к наружной стене.');}
+  else return bleStatus('Сначала выбери стену на плане.');
+  bleStatus('Измерение применено: '+Math.round(v)+' мм.');
+ };
+ bleRender();
+}
+$('bt').onclick=bleDialog;
 function projects(){show('<b>Объекты</b>'+db.list.map((o,i)=>`<button data-o="${i}">${i==db.i?'✓ ':''}${esc(o.name)}</button>`).join('')+
 `<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
 $('notes').oninput=()=>{P().notes=$('notes').value;save()}}
@@ -315,7 +407,7 @@ if(d.a=='out'){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'
 if(d.a=='in')$('file').click()};
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
 try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.list)||!v.list.length||!v.list.every(o=>o&&Array.isArray(o.rooms)&&o.rooms.length&&o.rooms.every(r=>r&&r.s&&Array.isArray(r.s.p))))throw 0;
-if(!confirm('Заменить все объекты данными из копии?'))return;db=v;db.version=APP_VERSION;db.i=0;db.j=0;go(0,0);save();dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
+if(!confirm('Заменить все объекты данными из копии?'))return;db=v;db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[]}}));db.i=0;db.j=0;go(0,0);save();dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
 bar();
 const OH=o=>o.ht??(o.t=='d'?2100:1400),OS=o=>o.sill??(o.t=='d'?0:900);
 function elevation(i){const w=walls()[i];if(!w)return'';const L=len(w[0],w[1]),H=s.h,f=Math.max(L,H)/28,T=(x,y,t)=>`<text x="${x}" y="${y}" font-size="${f}" text-anchor="middle" fill="currentColor">${t}</text>`;
