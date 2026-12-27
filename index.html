@@ -16,6 +16,7 @@ div.row{display:flex;gap:8px}
 button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--grid);border-radius:8px;padding:12px;min-width:0}
 button{flex:1}input{flex:2}#save{background:var(--accent);color:var(--panel);border-color:var(--accent)}
 [hidden]{display:none!important}
+footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-size:14px}#more{display:flex;flex-direction:column;gap:5px}#info,#hint,label{font-size:12px;line-height:1.3}#info:empty{display:none}.bar button{white-space:nowrap}
 </style></head><body>
 <canvas id="c" aria-label="План"></canvas>
 <footer>
@@ -23,18 +24,18 @@ button{flex:1}input{flex:2}#save{background:var(--accent);color:var(--panel);bor
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button></div>
 <div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
-<div class="row"><button id="wall">Внутр. стена</button><button id="line">Выровнять</button><button id="diag">Диагональ</button><button id="all">Весь план</button></div>
-<div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
-<div class="row"><button id="undo">Отменить</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div>
+<div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
+<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div></div>
+<div class="row bar"><button id="wall">+ Стена</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
 </footer>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
-let s={p:[],closed:false,m:[]},hist=[],sel=-1,dsel=-1,dm=null,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false;
+let s={p:[],closed:false,m:[]},hist=[],sel=-1,dsel=-1,dm=null,menu=false,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false;
 try{const v=JSON.parse(localStorage.getItem('obmer'));if(v&&v.p)s=v}catch(e){}
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
 const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-const norm=()=>{s.d=s.d||[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
+const norm=()=>{s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
 function faces(){const n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
 const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t,sh=p=>[p[0]+nv[0]*t,p[1]+nv[1]*t];return{a,b,u,t,sh,o0:sh(a),o1:sh(b)}});
 f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
@@ -92,7 +93,7 @@ s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w
 for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
-$('part').hidden=xs<0;
+$('part').hidden=xs<0;$('more').hidden=!(menu||sel>=0);
 s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
@@ -151,9 +152,9 @@ $('xdoor').onclick=()=>{const w=s.x[xs],l=len(w.a,w.b),d=+$('xd').value||800,o=$
 if(d<=0||o<0||o+d>l+1)return draw('Дверь не помещается на стене.');snapshot();(w.o=w.o||[]).push([o,d]);$('xd').value=$('xp').value='';draw()};
 $('xdel').onclick=()=>{snapshot();s.x.splice(xs,1);xs=-1;draw()};
 $('line').onclick=()=>{if(!s.x.length)return draw('Внутренних стен пока нет.');snapshot();for(const w of s.x)tidy(w,['b','a']);xs=-1;draw('Внутренние стены выровнены.')};
+$('menu').onclick=()=>{menu=!menu;draw()};
 $('all').onclick=()=>{fit();draw()};
 $('door').onclick=()=>opening('d');$('win').onclick=()=>opening('w');
-$('diag').onclick=()=>{if(!s.closed)return draw('Сначала замкните контур.');dm=[];xm=null;sel=dsel=xs=-1;draw()};
 $('h').onchange=()=>{const v=+$('h').value;if(v>0){snapshot();s.h=v}draw()};
 $('len').onkeydown=e=>{if(e.key=='Enter')$('ok').click()};
 $('undo').onclick=()=>{if(hist.length){s=JSON.parse(hist.pop());sel=dsel=xs=-1;dm=xm=null;norm();draw()}};
