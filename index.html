@@ -74,9 +74,24 @@ for(const[c,d]of walls().concat(s.x.filter(x=>x!=w).map(x=>[x.a,x.b]))){const vx
 const t=((c[0]-o[0])*vy-(c[1]-o[1])*vx)/cr,k=((c[0]-o[0])*u[1]-(c[1]-o[1])*u[0])/cr;if(k>-.02&&k<1.02&&t>50&&Math.abs(t-l)<200&&(best===null||Math.abs(t-l)<Math.abs(best-l)))best=t}
 if(best!==null)w[end]=[o[0]+u[0]*best,o[1]+u[1]*best]}
 const tidy=(w,ends)=>{for(const e of ends){straighten(w,e);attach(w,e)}};
+// Keep the reference to the outer wall after dragging; dimensions are recalculated from this anchor.
+function refreshWallAnchor(w){const W=walls();let best=-1,dist=Infinity;for(let i=0;i<W.length;i++){const[a,b]=W[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((w.a[0]-a[0])*dx+(w.a[1]-a[1])*dy)/ll)),px=a[0]+dx*t,py=a[1]+dy*t,d=Math.hypot(w.a[0]-px,w.a[1]-py);if(d<dist){dist=d;best=i}}w.w=dist<=180?best:undefined;}
 const snapshot=()=>{hist.push(JSON.stringify(s));if(hist.length>100)hist.shift()};
 function fit(){if(s.p.length<2)return;const X=s.p.map(p=>p[0]),Y=s.p.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
 z=Math.min((c.clientWidth-90)/w,(c.clientHeight-90)/h,.2);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
+function outerWallDims(){
+const W=walls(),F=faces(),out=[];
+for(const [a,b,i] of W){
+const f=F[i];if(!f)continue;
+const dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
+// The face offset points to the exterior of the room; keep dimensions outside the wall body.
+let nx=(f.o0[0]-a[0])/(f.t||1),ny=(f.o0[1]-a[1])/(f.t||1),nl=Math.hypot(nx,ny)||1;
+nx/=nl;ny/=nl;
+const off=Math.max(350,(f.t||0)+180),A=[a[0]+nx*off,a[1]+ny*off],B=[b[0]+nx*off,b[1]+ny*off];
+out.push({a:A,b:B,ea:[a[0]+nx*35,a[1]+ny*35],eb:[b[0]+nx*35,b[1]+ny*35],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2]});
+}
+return out;
+}
 function innerWallDims(){
 const W=walls(),F=faces(),out=[];
 for(const x of (s.x||[])){
@@ -103,8 +118,19 @@ const fc=faces();g.strokeStyle=css('--ink');g.lineWidth=1.5;
 for(const w of fc){if(!w.t)continue;g.beginPath();[w.a,w.b,w.o1,w.o0].forEach(p=>g.lineTo(...scr(p)));g.closePath();g.globalAlpha=.15;g.fillStyle=css('--ink');g.fill();g.globalAlpha=1}
 for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.m[i]?'--ok':'--ink');
 g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
-const V=Math.abs(A[0]-B[0])<Math.abs(A[1]-B[1]);g.fillText(len(a,b),(A[0]+B[0])/2+(V?22:0),(A[1]+B[1])/2+(V?5:-9))}
+}
 const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
+// Размеры наружного контура вынесены за помещение; выносные линии привязаны к углам стен.
+for(const d of outerWallDims()){
+line(d.ea,d.a,css('--muted'),1);line(d.eb,d.b,css('--muted'),1);line(d.a,d.b,css('--ink'),1.2);
+const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*5,dx/l*5];
+g.strokeStyle=css('--ink');g.lineWidth=1.2;g.beginPath();
+g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
+g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
+const m=scr(d.mid);g.fillStyle=css('--ink');g.font='12px system-ui';g.textAlign='center';
+g.fillText(String(d.value),m[0]-dy/l*9,m[1]+dx/l*9);
+}
+g.font='14px system-ui';
 // Размеры внутренних стен вдоль опорной наружной стены: от примыкания до обоих углов.
 for(const d of innerWallDims()){
 line(d.a,d.b,css('--accent'),1.2);
@@ -168,7 +194,7 @@ if(drag.end!='b')w.a=mv(drag.a);if(drag.end!='a')w.b=mv(drag.b);if(drag.end!='m'
 ox+=p[0]-old[0];oy+=p[1]-old[1];F.set(e.pointerId,p)}
 else{const[d0,m0]=two();F.set(e.pointerId,p);const[d1,m1]=two();ox+=m1[0]-m0[0];oy+=m1[1]-m0[1];zoom(d1/d0,m1)}
 draw()};
-c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size)return;if(!moved)tap(e);else if(drag&&drag.saved){tidy(drag.w,drag.end=='m'?['a','b']:[drag.end]);drag.w.w=undefined;pick(s.x.indexOf(drag.w))}drag=null};
+c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size)return;if(!moved)tap(e);else if(drag&&drag.saved){tidy(drag.w,drag.end=='m'?['a','b']:[drag.end]);refreshWallAnchor(drag.w);pick(s.x.indexOf(drag.w))}drag=null};
 c.onpointercancel=e=>F.delete(e.pointerId);
 c.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,xy(e));draw()};
 $('ok').onclick=()=>{
@@ -239,6 +265,13 @@ let r=Math.atan2(a[1]-b[1],b[0]-a[0])*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=18
 const x=(a[0]+b[0])/2,y=-(a[1]+b[1])/2;
 o.push(0,'TEXT',8,'SIZES',10,x.toFixed(1),20,y.toFixed(1),40,120,1,len(a,b),50,r.toFixed(1),72,1,11,x.toFixed(1),21,y.toFixed(1))}
 for(const w of s.x)for(const x of doors(w)){const q=gap(w,x);L('DOORS',q[0],q[1]);L('DOORS',q[3],q[2])}
+for(const d of outerWallDims()){
+L('DIMENSIONS',d.ea,d.a);L('DIMENSIONS',d.eb,d.b);L('DIMENSIONS',d.a,d.b);
+const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],ll=Math.hypot(dx,dy)||1,nx=-dy/ll*45,ny=dx/ll*45;
+L('DIMENSIONS',[d.a[0]-nx,d.a[1]-ny],[d.a[0]+nx,d.a[1]+ny]);
+L('DIMENSIONS',[d.b[0]-nx,d.b[1]-ny],[d.b[0]+nx,d.b[1]+ny]);
+o.push(0,'TEXT',8,'DIMENSIONS',10,d.mid[0].toFixed(1),20,(-d.mid[1]).toFixed(1),40,110,1,String(d.value),72,1,11,d.mid[0].toFixed(1),21,(-d.mid[1]).toFixed(1));
+}
 for(const d of innerWallDims()){
 L('DIMENSIONS',d.a,d.b);
 o.push(0,'TEXT',8,'DIMENSIONS',10,d.mid[0].toFixed(1),20,(-d.mid[1]).toFixed(1),40,100,1,String(d.value),72,1,11,d.mid[0].toFixed(1),21,(-d.mid[1]).toFixed(1));
@@ -250,7 +283,7 @@ const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=doc
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-const APP_VERSION=3;
+const APP_VERSION=4;
 const empty=()=>({p:[],closed:false,m:[]}),obj=(name,first)=>({name,notes:'',rooms:[{name:'План 1',s:first||empty()}]});
 let db;try{db=JSON.parse(localStorage.getItem('obmer-db'))}catch(e){}
 if(!db||!Array.isArray(db.list)||!db.list.length)db={version:APP_VERSION,i:0,j:0,list:[obj('Объект 1',s)]};
