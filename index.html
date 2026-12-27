@@ -43,7 +43,7 @@ try{const v=JSON.parse(localStorage.getItem('obmer'));if(v&&v.p)s=v}catch(e){}
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
 const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-const norm=()=>{s.schema=2;s.units='mm';s.meta=s.meta||{name:'',notes:''};s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
+const norm=()=>{s.schema=2;s.units='mm';s.meta=s.meta||{name:'',notes:''};s.d=[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.dimOffsets=s.dimOffsets||{};s.m=s.m.map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v)};
 function faces(){const n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
 const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t,sh=p=>[p[0]+nv[0]*t,p[1]+nv[1]*t];return{a,b,u,t,sh,o0:sh(a),o1:sh(b)}});
 f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
@@ -89,22 +89,22 @@ const dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
 let nx=(f.o0[0]-a[0])/(f.t||1),ny=(f.o0[1]-a[1])/(f.t||1),nl=Math.hypot(nx,ny)||1;
 nx/=nl;ny/=nl;
 const off=Math.max(500,(f.t||0)+260),A=[a[0]+nx*off,a[1]+ny*off],B=[b[0]+nx*off,b[1]+ny*off];
-out.push({a:A,b:B,ea:[a[0]+nx*70,a[1]+ny*70],eb:[b[0]+nx*70,b[1]+ny*70],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2]});
+out.push({id:'outer:'+i,a:A,b:B,ea:[a[0]+nx*70,a[1]+ny*70],eb:[b[0]+nx*70,b[1]+ny*70],value:len(a,b),mid:[(A[0]+B[0])/2,(A[1]+B[1])/2],labelOffset:90});
 }
 return out;
 }
 function innerWallDims(){
 const W=walls(),F=faces(),out=[];
-for(const x of (s.x||[])){
-const i=x.w;if(!Number.isInteger(i)||!W[i]||!F[i])continue;
+for(let xi=0;xi<(s.x||[]).length;xi++){
+const x=s.x[xi],i=x.w;if(!Number.isInteger(i)||!W[i]||!F[i])continue;
 const [a,b]=W[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
 const t=Math.max(0,Math.min(1,((x.a[0]-a[0])*dx+(x.a[1]-a[1])*dy)/(ll*ll)));
 const foot=[a[0]+dx*t,a[1]+dy*t];
 if(Math.hypot(x.a[0]-foot[0],x.a[1]-foot[1])>180)continue;
 const n=[(F[i].o0[0]-a[0])/(F[i].t||1),(F[i].o0[1]-a[1])/(F[i].t||1)],off=250;
 const shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off],A=shift(a),M=shift(foot),B=shift(b);
-if(len(A,M)>50)out.push({a:A,b:M,value:len(a,foot),mid:[(A[0]+M[0])/2,(A[1]+M[1])/2]});
-if(len(M,B)>50)out.push({a:M,b:B,value:len(foot,b),mid:[(M[0]+B[0])/2,(M[1]+B[1])/2]});
+if(len(A,M)>50)out.push({id:'innerwall:'+xi+':left',a:A,b:M,ea:a,eb:foot,value:len(a,foot),mid:[(A[0]+M[0])/2,(A[1]+M[1])/2]});
+if(len(M,B)>50)out.push({id:'innerwall:'+xi+':right',a:M,b:B,ea:foot,eb:b,value:len(foot,b),mid:[(M[0]+B[0])/2,(M[1]+B[1])/2]});
 }
 return out;
 }
@@ -116,7 +116,7 @@ for(let i=0;i<X.length;i++){
  const w=X[i],dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],L=Math.hypot(dx,dy);if(L<50)continue;
  const u=[dx/L,dy/L],n=[-u[1],u[0]],off=(w.t||100)/2+180;
  const A=[w.a[0]+n[0]*off,w.a[1]+n[1]*off],B=[w.b[0]+n[0]*off,w.b[1]+n[1]*off];
- out.push({a:A,b:B,ea:w.a,eb:w.b,value:Math.round(L),kind:'length'});
+ out.push({id:'segment:'+i,a:A,b:B,ea:w.a,eb:w.b,value:Math.round(L),kind:'length'});
  for(let j=i+1;j<X.length;j++){
   const v=X[j],vx=v.b[0]-v.a[0],vy=v.b[1]-v.a[1],VL=Math.hypot(vx,vy);if(VL<50)continue;
   const vu=[vx/VL,vy/VL],cross=Math.abs(u[0]*vu[1]-u[1]*vu[0]);if(cross>.035)continue;
@@ -127,10 +127,107 @@ for(let i=0;i<X.length;i++){
   const half1=(w.t||100)/2,half2=(v.t||100)/2;
   const start=[base[0]+n[0]*half1*sign,base[1]+n[1]*half1*sign];
   const end=[base[0]+n[0]*(Math.abs(sep)-half2)*sign,base[1]+n[1]*(Math.abs(sep)-half2)*sign];
-  if(Math.hypot(end[0]-start[0],end[1]-start[1])>60)out.push({a:start,b:end,ea:start,eb:end,value:Math.round(Math.abs(sep)-half1-half2),kind:'gap'});
+  if(Math.hypot(end[0]-start[0],end[1]-start[1])>60)out.push({id:'gap:'+i+':'+j,a:start,b:end,ea:start,eb:end,value:Math.round(Math.abs(sep)-half1-half2),kind:'gap'});
  }
 }
 return out;
+}
+
+// Dimension chains for door/window openings: start offset, opening width, end offset.
+function openingDims(){
+ const out=[];
+ const add=(id,a,b,baseA,baseB,value,normal,offset)=>{
+  const shift=p=>[p[0]+normal[0]*offset,p[1]+normal[1]*offset];
+  out.push({id,a:shift(a),b:shift(b),ea:baseA,eb:baseB,value,kind:'opening'});
+ };
+ for(let i=0;i<walls().length;i++){
+  const [a,b]=walls()[i],L=len(a,b),dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy)||1;
+  const n=[-dy/ll,dx/ll],items=(s.o||[]).filter(o=>o.w===i).sort((x,y)=>x.off-y.off);
+  if(!items.length)continue;
+  let cursor=0;
+  for(let j=0;j<items.length;j++){
+   const o=items[j],start=Math.max(cursor,o.off),end=Math.min(L,o.off+o.wd);
+   if(start-cursor>40)add(`opening:${i}:${j}:before`,at(a,b,cursor),at(a,b,start),at(a,b,cursor),at(a,b,start),Math.round(start-cursor),n,Math.max(300,(s.tw[i]??s.t??100)+230));
+   if(end-start>40)add(`opening:${i}:${j}:width`,at(a,b,start),at(a,b,end),at(a,b,start),at(a,b,end),Math.round(end-start),n,Math.max(300,(s.tw[i]??s.t??100)+230));
+   cursor=Math.max(cursor,end);
+  }
+  if(L-cursor>40)add(`opening:${i}:after`,at(a,b,cursor),at(a,b,L),at(a,b,cursor),at(a,b,L),Math.round(L-cursor),n,Math.max(300,(s.tw[i]??s.t??100)+230));
+ }
+ for(let i=0;i<(s.x||[]).length;i++){
+  const w=s.x[i],L=len(w.a,w.b),dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],ll=Math.hypot(dx,dy)||1,n=[-dy/ll,dx/ll];
+  const items=(w.o||[]).slice().sort((x,y)=>x[0]-y[0]);if(!items.length)continue;
+  let cursor=0;
+  for(let j=0;j<items.length;j++){
+   const [off,width]=items[j],start=Math.max(cursor,off),end=Math.min(L,off+width),shift=Math.max(300,(w.t||100)+230);
+   if(start-cursor>40)add(`xopening:${i}:${j}:before`,at(w.a,w.b,cursor),at(w.a,w.b,start),at(w.a,w.b,cursor),at(w.a,w.b,start),Math.round(start-cursor),n,shift);
+   if(end-start>40)add(`xopening:${i}:${j}:width`,at(w.a,w.b,start),at(w.a,w.b,end),at(w.a,w.b,start),at(w.a,w.b,end),Math.round(end-start),n,shift);
+   cursor=Math.max(cursor,end);
+  }
+  if(L-cursor>40)add(`xopening:${i}:after`,at(w.a,w.b,cursor),at(w.a,w.b,L),at(w.a,w.b,cursor),at(w.a,w.b,L),Math.round(L-cursor),n,Math.max(300,(w.t||100)+230));
+ }
+ return out;
+}
+
+// Snap moved interior-wall ends onto nearby wall axes/intersections. Geometry remains in mm.
+function snapWallPoint(point,wall,limit=150){
+ const candidates=walls().map(([a,b])=>[a,b]).concat((s.x||[]).filter(x=>x!==wall).map(x=>[x.a,x.b]));
+ let best=null,bd=limit;
+ for(const [a,b] of candidates){
+  const dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy||1;
+  const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/ll));
+  const q=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(point[0]-q[0],point[1]-q[1]);
+  if(d<bd){bd=d;best=q}
+ }
+ return best||point;
+}
+function snapInteriorWall(w,ends){
+ if(ends.includes('a'))w.a=snapWallPoint(w.a,w);
+ if(ends.includes('b'))w.b=snapWallPoint(w.b,w);
+ tidy(w,ends);
+ refreshWallAnchor(w);
+}
+
+// Manual offsets are stored in millimetres. Automatic offsets are recalculated from
+// current geometry/zoom and never overwrite the user's manual adjustments.
+let autoDimOffsets={};
+function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
+function updateAutoDimOffsets(defs=allDimensionDefs()){
+ const placed=[],result={},step=Math.max(180,38/(z||.06));
+ const ordered=defs.map((d,i)=>({d,i})).sort((a,b)=>{
+  const rank=d=>d.kind==='gap'?2:d.id.startsWith('segment:')?1:d.id.startsWith('innerwall:')?1:0;
+  return rank(a.d)-rank(b.d)||a.i-b.i;
+ });
+ for(const {d} of ordered){
+  const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
+  const manual=Number(s.dimOffsets?.[d.id])||0;
+  const base=[(d.a[0]+d.b[0])/2+n[0]*(d.labelOffset||0),(d.a[1]+d.b[1])/2+n[1]*(d.labelOffset||0)];
+  const width=Math.max(34,String(d.value).length*8+14),height=23;
+  const candidates=[0,1,-1,2,-2,3,-3,4,-4,5,-5].map(k=>k*step);
+  let chosen=0;
+  for(const candidate of candidates){
+   const center=scr([base[0]+n[0]*(manual+candidate),base[1]+n[1]*(manual+candidate)]);
+   const box={x:center[0]-width/2,y:center[1]-height/2,w:width,h:height};
+   const collision=placed.some(p=>box.x<p.x+p.w+5&&box.x+box.w+5>p.x&&box.y<p.y+p.h+5&&box.y+box.h+5>p.y);
+   if(!collision){chosen=candidate;placed.push(box);break}
+  }
+  result[d.id]=chosen;
+ }
+ autoDimOffsets=result;
+}
+function dimLayout(d){
+ const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
+ const off=(Number(s.dimOffsets?.[d.id])||0)+(Number(autoDimOffsets[d.id])||0),shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off];
+ const a=shift(d.a),b=shift(d.b),mid=[(a[0]+b[0])/2+n[0]*(d.labelOffset||0),(a[1]+b[1])/2+n[1]*(d.labelOffset||0)];
+ return{a,b,ea:d.ea||d.a,eb:d.eb||d.b,mid,n,off};
+}
+function hitDimension(p){
+ updateAutoDimOffsets();
+ let best=null,bd=27;
+ for(const d of allDimensionDefs()){
+  const q=scr(dimLayout(d).mid),dist=Math.hypot(q[0]-p[0],q[1]-p[1]);
+  if(dist<bd){bd=dist;best=d}
+ }
+ return best;
 }
 function draw(msg){
 const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
@@ -139,6 +236,7 @@ g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();const st=500*z;
 for(let x=((ox%st)+st)%st;x<W;x+=st){g.moveTo(x,0);g.lineTo(x,H)}
 for(let y=((oy%st)+st)%st;y<H;y+=st){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
 g.font='14px system-ui';g.textAlign='center';
+updateAutoDimOffsets();
 const fc=faces();g.strokeStyle=css('--ink');g.lineWidth=1.5;
 for(const w of fc){if(!w.t)continue;g.beginPath();[w.a,w.b,w.o1,w.o0].forEach(p=>g.lineTo(...scr(p)));g.closePath();g.globalAlpha=.15;g.fillStyle=css('--ink');g.fill();g.globalAlpha=1}
 for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.m[i]?'--ok':'--ink');
@@ -146,36 +244,21 @@ g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A
 }
 const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
 const dimLabel=(value,p,col,angle=0)=>{const q=scr(p),txt=String(value);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(txt).width+10;g.fillStyle=css('--bg');g.fillRect(-tw/2,-9,tw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-tw/2,-9,tw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore()};
-// Размеры наружного контура вынесены за помещение; выносные линии привязаны к углам стен.
-for(const d of outerWallDims()){
-line(d.ea,d.a,css('--muted'),1);line(d.eb,d.b,css('--muted'),1);line(d.a,d.b,css('--ink'),1.2);
-const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*5,dx/l*5];
-g.strokeStyle=css('--ink');g.lineWidth=1.2;g.beginPath();
-g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
-g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
-const m=[d.mid[0]-dy/l*90,d.mid[1]+dx/l*90];dimLabel(d.value,m,css('--ink'),Math.atan2(dy,dx));
-}
-g.font='14px system-ui';
-// Размеры внутренних стен вдоль опорной наружной стены: от примыкания до обоих углов.
-for(const d of innerWallDims()){
-line(d.a,d.b,css('--accent'),1.2);
-const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*5,dx/l*5];
-g.strokeStyle=css('--accent');g.lineWidth=1.2;g.beginPath();
-g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
-g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
-dimLabel(d.value,d.mid,css('--accent'),Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]));
-}
-g.font='14px system-ui';
-// Each inner wall gets a dimension along its run; parallel inner walls get a clear-gap dimension.
-for(const d of innerSegmentDims()){
- line(d.ea,d.a,css('--muted'),1);line(d.eb,d.b,css('--muted'),1);
- line(d.a,d.b,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
- const A=scr(d.a),B=scr(d.b),dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*4,dx/l*4];
- g.strokeStyle=d.kind==='gap'?css('--ok'):css('--accent');g.lineWidth=1.2;g.beginPath();
+// Размерные линии можно перемещать пальцем за подпись; выносы остаются привязаны к геометрии.
+const paintDim=(d,col,width=1.2)=>{
+ const q=dimLayout(d),A=scr(q.a),B=scr(q.b),EA=scr(q.ea),EB=scr(q.eb);
+ g.strokeStyle=css('--muted');g.lineWidth=1;g.beginPath();g.moveTo(...EA);g.lineTo(...A);g.moveTo(...EB);g.lineTo(...B);g.stroke();
+ line(q.a,q.b,col,width);
+ const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*5,dx/l*5];
+ g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();
  g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
  g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
- dimLabel(d.value,[(d.a[0]+d.b[0])/2,(d.a[1]+d.b[1])/2],d.kind==='gap'?css('--ok'):css('--accent'),Math.atan2(dy,dx));
-}
+ dimLabel(d.value,q.mid,col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]));
+};
+for(const d of outerWallDims())paintDim(d,css('--ink'));
+for(const d of innerWallDims())paintDim(d,css('--accent'));
+for(const d of innerSegmentDims())paintDim(d,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
+for(const d of openingDims())paintDim(d,css('--muted'),1.1);
 g.font='14px system-ui';
 for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
 g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);
@@ -190,7 +273,7 @@ if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),
 $('part').hidden=xs<0;$('more').hidden=!(menu||sel>=0);
 s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
-$('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
+$('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Перетаскивайте подписи размеров, чтобы разнести их. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
 save()}
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
@@ -201,7 +284,7 @@ if(xm){let q=[Math.round((t[0]-ox)/z/100)*100,Math.round((t[1]-oy)/z/100)*100],o
 const a=xm[0];if(a){if(Math.abs(q[1]-a[1])<Math.abs(q[0]-a[0])*.2)q[1]=a[1];if(Math.abs(q[0]-a[0])<Math.abs(q[1]-a[1])*.2)q[0]=a[0]}
 for(const[u,v,i]of walls().concat(s.x.map(w=>[w.a,w.b]))){const n=near(u,v,t);if(n.d<18){q=at(u,v,n.k*len(u,v));on=i;break}}
 if(!a){xm=[q,on];return draw()}if(len(a,q)<50)return draw('Слишком коротко. Нажмите дальше от начала.');
-snapshot();s.x.push({a:[...a],b:q,t:100,w:xm[1]});tidy(s.x[s.x.length-1],['b']);xm=null;return pick(s.x.length-1)}
+snapshot();s.x.push({a:[...a],b:q,t:100,w:xm[1]});snapInteriorWall(s.x[s.x.length-1],['b']);xm=null;return pick(s.x.length-1)}
 const hit=s.x.findIndex(w=>near(w.a,w.b,t).d<18);if(hit>=0)return pick(hit);xs=-1;
 dsel=-1;
 if(!s.closed&&s.p.length>2&&Math.hypot(...scr(s.p[0]).map((v,i)=>v-t[i]))<26){snapshot();
@@ -219,18 +302,28 @@ const F=new Map();let moved=false,start;
 const xy=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 function zoom(k,m){const n=Math.max(.01,Math.min(1,z*k));ox=m[0]-(m[0]-ox)*n/z;oy=m[1]-(m[1]-oy)*n/z;z=n}
 const two=()=>{const[a,b]=[...F.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1])||1,[(a[0]+b[0])/2,(a[1]+b[1])/2]]};
-let drag=null;
-c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=xy(e);if(!F.size){moved=false;start=p;drag=null;const w=s.x[xs];
+let drag=null,dimDrag=null;
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=xy(e);
+const dh=hitDimension(p);if(dh){dimDrag={id:dh.id,start:p,normal:dimLayout(dh).n,initial:Number(s.dimOffsets?.[dh.id])||0,saved:false};F.set(e.pointerId,p);moved=false;return}
+if(!F.size){moved=false;start=p;drag=null;const w=s.x[xs];
 if(w&&!xm&&!dm){const near_=q=>Math.hypot(scr(q)[0]-p[0],scr(q)[1]-p[1])<24,end=near_(w.a)?'a':near_(w.b)?'b':near(w.a,w.b,p).d<24?'m':null;if(end)drag={w,end,a:[...w.a],b:[...w.b],saved:false}}}else{moved=true;drag=null}F.set(e.pointerId,p)};
 c.onpointermove=e=>{const old=F.get(e.pointerId);if(!old)return;const p=xy(e);
+if(dimDrag&&F.size==1){
+ const delta=[p[0]-dimDrag.start[0],p[1]-dimDrag.start[1]];
+ if(Math.hypot(...delta)>3){if(!dimDrag.saved){snapshot();dimDrag.saved=true}
+  const move=(delta[0]*dimDrag.normal[0]+delta[1]*dimDrag.normal[1])/(z||.001);
+  s.dimOffsets=s.dimOffsets||{};s.dimOffsets[dimDrag.id]=Math.round(dimDrag.initial+move);
+ }
+ F.set(e.pointerId,p);return draw('Перетаскивайте размерную подпись поперёк размерной линии. Положение сохранится в проекте.');
+}
 if(F.size==1){if(!moved&&Math.hypot(p[0]-start[0],p[1]-start[1])<10)return;moved=true;
 if(drag){if(!drag.saved){snapshot();drag.saved=true}const d=[0,1].map(k=>Math.round((p[k]-start[k])/z/10)*10),mv=q=>[q[0]+d[0],q[1]+d[1]],w=drag.w;
 if(drag.end!='b')w.a=mv(drag.a);if(drag.end!='a')w.b=mv(drag.b);if(drag.end!='m')straighten(w,drag.end);F.set(e.pointerId,p);return draw()}
 ox+=p[0]-old[0];oy+=p[1]-old[1];F.set(e.pointerId,p)}
 else{const[d0,m0]=two();F.set(e.pointerId,p);const[d1,m1]=two();ox+=m1[0]-m0[0];oy+=m1[1]-m0[1];zoom(d1/d0,m1)}
 draw()};
-c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size)return;if(!moved)tap(e);else if(drag&&drag.saved){tidy(drag.w,drag.end=='m'?['a','b']:[drag.end]);refreshWallAnchor(drag.w);pick(s.x.indexOf(drag.w))}drag=null};
-c.onpointercancel=e=>F.delete(e.pointerId);
+c.onpointerup=e=>{if(!F.delete(e.pointerId)||F.size)return;if(dimDrag){dimDrag=null;draw('Положение размерной надписи сохранено.');return}if(!moved)tap(e);else if(drag&&drag.saved){snapInteriorWall(drag.w,drag.end=='m'?['a','b']:[drag.end]);pick(s.x.indexOf(drag.w))}drag=null};
+c.onpointercancel=e=>{F.delete(e.pointerId);dimDrag=null};
 c.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,xy(e));draw()};
 $('ok').onclick=()=>{
 const L=+$('len').value;if(!(L>0))return draw('Введите длину больше нуля, например 3250.');
@@ -291,7 +384,7 @@ for(const m of Object.values(mats)){const layer=add(`IFCMATERIALLAYER(${mat},${n
 add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${gid()},${own},$,$,${list(items)},${floor})`);
 if(s.closed){const room=add(`IFCSPACE(${gid()},${own},'1',$,$,${place(fp)},${shape(rep('Body','SweptSolid',solid(s.p.map(p=>[p[0],-p[1]]),s.h)))},'Room',.ELEMENT.,.INTERNAL.,$)`);agg(floor,room)}
 return["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');","FILE_NAME('obmer.ifc','"+new Date().toISOString().slice(0,19)+"',(''),(''),'','Obmer','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...o,"ENDSEC;","END-ISO-10303-21;"].join('\r\n')}
-function dxf(){const o=['0','SECTION','2','ENTITIES'];
+function dxf(){updateAutoDimOffsets();const o=['0','SECTION','2','ENTITIES'];
 const L=(y,a,b)=>o.push(0,'LINE',8,y,10,a[0].toFixed(1),20,(-a[1]).toFixed(1),11,b[0].toFixed(1),21,(-b[1]).toFixed(1));
 const fc=faces();for(const[p,q]of union(solids()))L('WALLS',p,q);
 for(const[a,b,i]of walls()){const v=fc[i];if(!v.t)L('WALLS',a,b);
@@ -300,22 +393,17 @@ let r=Math.atan2(a[1]-b[1],b[0]-a[0])*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=18
 const x=(a[0]+b[0])/2,y=-(a[1]+b[1])/2;
 o.push(0,'TEXT',8,'SIZES',10,x.toFixed(1),20,y.toFixed(1),40,120,1,len(a,b),50,r.toFixed(1),72,1,11,x.toFixed(1),21,y.toFixed(1))}
 for(const w of s.x)for(const x of doors(w)){const q=gap(w,x);L('DOORS',q[0],q[1]);L('DOORS',q[3],q[2])}
-for(const d of outerWallDims()){
-L('DIMENSIONS',d.ea,d.a);L('DIMENSIONS',d.eb,d.b);L('DIMENSIONS',d.a,d.b);
-const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],ll=Math.hypot(dx,dy)||1,nx=-dy/ll*45,ny=dx/ll*45;
-L('DIMENSIONS',[d.a[0]-nx,d.a[1]-ny],[d.a[0]+nx,d.a[1]+ny]);
-L('DIMENSIONS',[d.b[0]-nx,d.b[1]-ny],[d.b[0]+nx,d.b[1]+ny]);
-o.push(0,'TEXT',8,'DIMENSIONS',10,d.mid[0].toFixed(1),20,(-d.mid[1]).toFixed(1),40,110,1,String(d.value),72,1,11,d.mid[0].toFixed(1),21,(-d.mid[1]).toFixed(1));
-}
-for(const d of innerWallDims()){
-L('DIMENSIONS',d.a,d.b);
-o.push(0,'TEXT',8,'DIMENSIONS',10,d.mid[0].toFixed(1),20,(-d.mid[1]).toFixed(1),40,100,1,String(d.value),72,1,11,d.mid[0].toFixed(1),21,(-d.mid[1]).toFixed(1));
-}
-for(const d of innerSegmentDims()){
-L('DIMENSIONS',d.ea,d.a);L('DIMENSIONS',d.eb,d.b);L('DIMENSIONS',d.a,d.b);
-const mx=(d.a[0]+d.b[0])/2,my=(d.a[1]+d.b[1])/2;
-o.push(0,'TEXT',8,'DIMENSIONS',10,mx.toFixed(1),20,(-my).toFixed(1),40,100,1,String(d.value),72,1,11,mx.toFixed(1),21,(-my).toFixed(1));
-}
+const exportDim=d=>{
+const q=dimLayout(d),dx=q.b[0]-q.a[0],dy=q.b[1]-q.a[1],ll=Math.hypot(dx,dy)||1,nx=-dy/ll*45,ny=dx/ll*45;
+L('DIMENSIONS',q.ea,q.a);L('DIMENSIONS',q.eb,q.b);L('DIMENSIONS',q.a,q.b);
+L('DIMENSIONS',[q.a[0]-nx,q.a[1]-ny],[q.a[0]+nx,q.a[1]+ny]);
+L('DIMENSIONS',[q.b[0]-nx,q.b[1]-ny],[q.b[0]+nx,q.b[1]+ny]);
+o.push(0,'TEXT',8,'DIMENSIONS',10,q.mid[0].toFixed(1),20,(-q.mid[1]).toFixed(1),40,100,1,String(d.value),72,1,11,q.mid[0].toFixed(1),21,(-q.mid[1]).toFixed(1));
+};
+for(const d of outerWallDims())exportDim(d);
+for(const d of innerWallDims())exportDim(d);
+for(const d of innerSegmentDims())exportDim(d);
+for(const d of openingDims())exportDim(d);
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
 $('save').hidden=false;
 $('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
@@ -323,11 +411,11 @@ const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=doc
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-const APP_VERSION=6;
+const APP_VERSION=9;
 const empty=()=>({p:[],closed:false,m:[]}),obj=(name,first)=>({name,notes:'',rooms:[{name:'План 1',s:first||empty()}]});
 let db;try{db=JSON.parse(localStorage.getItem('obmer-db'))}catch(e){}
 if(!db||!Array.isArray(db.list)||!db.list.length)db={version:APP_VERSION,i:0,j:0,list:[obj('Объект 1',s)]};
-db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[]}}));db.i=Math.max(0,Math.min(Number(db.i)||0,db.list.length-1));
+db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[];q.dimOffsets=q.dimOffsets||{}}}));db.i=Math.max(0,Math.min(Number(db.i)||0,db.list.length-1));
 if(!Array.isArray(db.list[db.i].rooms)||!db.list[db.i].rooms.length)db.list[db.i].rooms=[{name:'План 1',s:empty()}];
 db.j=Math.max(0,Math.min(Number(db.j)||0,db.list[db.i].rooms.length-1));
 const P=()=>db.list[db.i];s=P().rooms[db.j].s;
@@ -407,7 +495,7 @@ if(d.a=='out'){const u=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'
 if(d.a=='in')$('file').click()};
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
 try{const v=JSON.parse(await f.text());if(!v||!Array.isArray(v.list)||!v.list.length||!v.list.every(o=>o&&Array.isArray(o.rooms)&&o.rooms.length&&o.rooms.every(r=>r&&r.s&&Array.isArray(r.s.p))))throw 0;
-if(!confirm('Заменить все объекты данными из копии?'))return;db=v;db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[]}}));db.i=0;db.j=0;go(0,0);save();dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
+if(!confirm('Заменить все объекты данными из копии?'))return;db=v;db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;if(q){q.schema=2;q.units='mm';q.meta=q.meta||{name:'',notes:''};q.x=q.x||[];q.o=q.o||[];q.m=q.m||[];q.tw=q.tw||[];q.e=q.e||[];q.dimOffsets=q.dimOffsets||{}}}));db.i=0;db.j=0;go(0,0);save();dlg.close()}catch(e){alert('Это не резервная копия приложения.')}};
 bar();
 const OH=o=>o.ht??(o.t=='d'?2100:1400),OS=o=>o.sill??(o.t=='d'?0:900);
 function elevation(i){const w=walls()[i];if(!w)return'';const L=len(w[0],w[1]),H=s.h,f=Math.max(L,H)/28,T=(x,y,t)=>`<text x="${x}" y="${y}" font-size="${f}" text-anchor="middle" fill="currentColor">${t}</text>`;
