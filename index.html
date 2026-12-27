@@ -31,7 +31,7 @@ footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-siz
 <div id="info"></div><div id="hint" role="status"></div>
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
-<div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
+<div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="От угла, мм" aria-label="Расстояние от начала опорной стены до начала этой стены, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xalign">Привязать от угла</button><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
 <div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
 <div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button></div></div>
 <div class="row bar"><button id="wall">+ Стена</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
@@ -169,7 +169,7 @@ function openingDims(){
 }
 
 // Snap moved interior-wall ends onto nearby wall axes/intersections. Geometry remains in mm.
-function snapWallPoint(point,wall,limit=150){
+function snapWallPoint(point,wall,limit=42){
  const candidates=walls().map(([a,b])=>[a,b]).concat((s.x||[]).filter(x=>x!==wall).map(x=>[x.a,x.b]));
  let best=null,bd=limit;
  for(const [a,b] of candidates){
@@ -187,10 +187,22 @@ function snapInteriorWall(w,ends){
  refreshWallAnchor(w);
 }
 
+function alignWallFromCorner(w,ref,offset){
+ const dx=ref[1][0]-ref[0][0],dy=ref[1][1]-ref[0][1],L=Math.hypot(dx,dy)||1;
+ const u=[dx/L,dy/L],n=[-u[1],u[0]],length=len(w.a,w.b);
+ const mid=[(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2];
+ const signed=(mid[0]-ref[0][0])*n[0]+(mid[1]-ref[0][1])*n[1];
+ const distance=Math.max(0,Math.min(L,Number.isFinite(offset)?offset:0));
+ const start=[ref[0][0]+u[0]*distance+n[0]*signed,ref[0][1]+u[1]*distance+n[1]*signed];
+ w.a=start;w.b=[start[0]+u[0]*length,start[1]+u[1]*length];
+ // This is a deliberate parallel, potentially disconnected placement: do not snap it onto the reference.
+ w.w=undefined;
+}
+
 // Manual offsets are stored in millimetres. Automatic offsets are recalculated from
 // current geometry/zoom and never overwrite the user's manual adjustments.
 let autoDimOffsets={};
-function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
+function allDimensionDefs(){return [...outerWallDims(),...innerSegmentDims(),...openingDims()]}
 function updateAutoDimOffsets(defs=allDimensionDefs()){
  const placed=[],result={},step=Math.max(180,38/(z||.06));
  const ordered=defs.map((d,i)=>({d,i})).sort((a,b)=>{
@@ -201,13 +213,16 @@ function updateAutoDimOffsets(defs=allDimensionDefs()){
   const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
   const manual=Number(s.dimOffsets?.[d.id])||0;
   const base=[(d.a[0]+d.b[0])/2+n[0]*(d.labelOffset||0),(d.a[1]+d.b[1])/2+n[1]*(d.labelOffset||0)];
-  const width=Math.max(34,String(d.value).length*8+14),height=23;
-  const candidates=[0,1,-1,2,-2,3,-3,4,-4,5,-5].map(k=>k*step);
-  let chosen=0;
+  const width=Math.max(38,String(d.value).length*8+16),height=25;
+  const angle=Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]);
+  const bw=Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*height;
+  const bh=Math.abs(Math.sin(angle))*width+Math.abs(Math.cos(angle))*height;
+  const candidates=[0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8,9,-9,10,-10].map(k=>k*step);
+  let chosen=candidates[candidates.length-1];
   for(const candidate of candidates){
    const center=scr([base[0]+n[0]*(manual+candidate),base[1]+n[1]*(manual+candidate)]);
-   const box={x:center[0]-width/2,y:center[1]-height/2,w:width,h:height};
-   const collision=placed.some(p=>box.x<p.x+p.w+5&&box.x+box.w+5>p.x&&box.y<p.y+p.h+5&&box.y+box.h+5>p.y);
+   const box={x:center[0]-bw/2,y:center[1]-bh/2,w:bw,h:bh};
+   const collision=placed.some(p=>box.x<p.x+p.w+7&&box.x+box.w+7>p.x&&box.y<p.y+p.h+7&&box.y+box.h+7>p.y);
    if(!collision){chosen=candidate;placed.push(box);break}
   }
   result[d.id]=chosen;
@@ -256,7 +271,6 @@ const paintDim=(d,col,width=1.2)=>{
  dimLabel(d.value,q.mid,col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]));
 };
 for(const d of outerWallDims())paintDim(d,css('--ink'));
-for(const d of innerWallDims())paintDim(d,css('--accent'));
 for(const d of innerSegmentDims())paintDim(d,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
 for(const d of openingDims())paintDim(d,css('--muted'),1.1);
 g.font='14px system-ui';
@@ -277,6 +291,18 @@ $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчи
 save()}
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
+if(anchorMode&&xs>=0&&s.x[xs]){
+ let best=null,bd=24;
+ for(const[a,b,i] of walls()){
+  const n=near(a,b,t);if(n.d<bd){bd=n.d;best=[a,b]}
+ }
+ for(const w of s.x){if(w===s.x[xs])continue;const n=near(w.a,w.b,t);if(n.d<bd){bd=n.d;best=[w.a,w.b]}}
+ if(!best)return draw('Коснитесь опорной стены рядом с её началом.');
+ const offset=$('xo').value===''?0:+$('xo').value;
+ if(offset<0||offset>len(best[0],best[1]))return draw('Расстояние от угла должно быть в пределах длины опорной стены.');
+ snapshot();alignWallFromCorner(s.x[xs],best,offset);anchorMode=false;pick(xs);
+ return draw('Стена выровнена параллельно опорной. Начало задано от её угла.');
+}
 if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
 const[a,b]=dm,n=s.p.length,x=Math.abs(a-b);if(x==1||x==n-1){dm=[a];return draw('Это соседние углы. Выберите другой.')}
 snapshot();s.d.push([a,b,0]);dsel=s.d.length-1;dm=null;sel=-1;$('len').value='';return draw()}
@@ -302,7 +328,7 @@ const F=new Map();let moved=false,start;
 const xy=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 function zoom(k,m){const n=Math.max(.01,Math.min(1,z*k));ox=m[0]-(m[0]-ox)*n/z;oy=m[1]-(m[1]-oy)*n/z;z=n}
 const two=()=>{const[a,b]=[...F.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1])||1,[(a[0]+b[0])/2,(a[1]+b[1])/2]]};
-let drag=null,dimDrag=null;
+let drag=null,dimDrag=null,anchorMode=false;
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=xy(e);
 const dh=hitDimension(p);if(dh){dimDrag={id:dh.id,start:p,normal:dimLayout(dh).n,initial:Number(s.dimOffsets?.[dh.id])||0,saved:false};F.set(e.pointerId,p);moved=false;return}
 if(!F.size){moved=false;start=p;drag=null;const w=s.x[xs];
@@ -332,6 +358,7 @@ function opening(t){const[a,b]=walls()[sel],L=len(a,b),wd=+$('ow').value||(t=='d
 if(wd<=0||off<0||off+wd>L+1)return draw('Проём не помещается на стене.');snapshot();s.o.push({w:sel,t,off,wd});$('ow').value=$('of').value='';draw()}
 $('th').onchange=()=>{const v=+$('th').value;if($('th').value!==''&&v>=0&&v<=2000){snapshot();if(sel>=0)s.tw[sel]=v;else{s.t=v;s.tw=[]}}draw()};
 $('wall').onclick=()=>{xm=[];dm=null;sel=dsel=xs=-1;draw()};
+$('xalign').onclick=()=>{if(xs<0||!s.x[xs])return draw('Сначала выберите внутреннюю стену.');anchorMode=true;draw('Введите расстояние от угла в поле «От угла, мм» и коснитесь опорной стены.');};
 $('xok').onclick=()=>{const w=s.x[xs],L=+$('xl').value,T=+$('xt').value;if(!(L>0&&T>0))return draw('Длина и толщина должны быть больше нуля.');
 const e=at(w.a,w.b,L),o=$('xo').value,side=walls()[w.w];if(o!==''&&!side)return draw('Отступ работает, только если стена начата на стене.');
 snapshot();w.b=e;w.t=T;if(side){if(o!==''){const n=at(side[0],side[1],+o+T/2),dx=n[0]-w.a[0],dy=n[1]-w.a[1];w.a=n;w.b=[e[0]+dx,e[1]+dy]}}xs=-1;draw()};
@@ -401,7 +428,6 @@ L('DIMENSIONS',[q.b[0]-nx,q.b[1]-ny],[q.b[0]+nx,q.b[1]+ny]);
 o.push(0,'TEXT',8,'DIMENSIONS',10,q.mid[0].toFixed(1),20,(-q.mid[1]).toFixed(1),40,100,1,String(d.value),72,1,11,q.mid[0].toFixed(1),21,(-q.mid[1]).toFixed(1));
 };
 for(const d of outerWallDims())exportDim(d);
-for(const d of innerWallDims())exportDim(d);
 for(const d of innerSegmentDims())exportDim(d);
 for(const d of openingDims())exportDim(d);
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
@@ -411,7 +437,7 @@ const u=URL.createObjectURL(new Blob([ifc()],{type:'application/x-step'})),l=doc
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 const u=URL.createObjectURL(new Blob([dxf()],{type:'application/dxf'})),l=document.createElement('a');l.href=u;l.download='obmer.dxf';l.click();setTimeout(()=>URL.revokeObjectURL(u),10000);draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
-const APP_VERSION=9;
+const APP_VERSION=10;
 const empty=()=>({p:[],closed:false,m:[]}),obj=(name,first)=>({name,notes:'',rooms:[{name:'План 1',s:first||empty()}]});
 let db;try{db=JSON.parse(localStorage.getItem('obmer-db'))}catch(e){}
 if(!db||!Array.isArray(db.list)||!db.list.length)db={version:APP_VERSION,i:0,j:0,list:[obj('Объект 1',s)]};
