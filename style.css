@@ -20,3 +20,34 @@ button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #v3{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}#c3{flex:1;min-height:0;width:100%;touch-action:none}#v3 .row{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.bar button{padding-inline:2px}
 footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
+
+/* The viewport owns the shell; only the canvas camera is zoomable.
+   The editor scrolls independently so the primary toolbar never scrolls away. */
+@media screen {
+  :root{padding:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow:hidden;overscroll-behavior:none}
+  html,body{width:100%;max-width:100%;overflow:hidden;overscroll-behavior:none;touch-action:pan-y}
+  body{height:100%;height:100dvh;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  .row.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto auto auto;flex:0 0 auto;min-width:0;align-items:stretch}
+  .top>*{min-width:0;max-width:100%}
+  #rooms{width:100%;text-overflow:ellipsis}
+  #room,#sum,#photos{padding-inline:8px;white-space:nowrap}
+  canvas#c{flex:1 1 0;display:block;width:100%;height:0;min-width:0;min-height:0;touch-action:none}
+  footer{flex:0 1 auto;min-height:0;min-width:0;max-height:58%;overflow:hidden}
+  .editor-scroll{display:flex;flex-direction:column;gap:5px;flex:0 1 auto;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+  .editor-scroll>*{flex-shrink:0;min-width:0}
+  footer .bar{flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  .bar button{min-width:0;min-height:36px;white-space:normal;overflow-wrap:normal;line-height:1.15}
+  #info,#hint{overflow-wrap:anywhere}
+  input,select,textarea{font-size:16px}
+  dialog{max-width:calc(100% - 16px);max-height:85%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+  @media(min-width:900px){dialog{max-width:640px}}
+  #v3{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+  #v3 .row{flex:0 0 auto;padding:8px}
+  #c3{height:0;flex:1 1 0;min-height:0;display:block}
+}
+@media screen and (max-width:360px){
+  .row.top,footer{padding-inline:4px}
+  .row.top,footer .bar{gap:3px}
+  #room,#sum,#photos{padding-inline:5px}
+  .top button,.bar button{font-size:13px}
+}

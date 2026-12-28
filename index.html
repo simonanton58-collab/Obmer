@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>OBMER v17.2 — обмер помещений</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<title>OBMER v17.3 — обмер помещений</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OBMER"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="application-name" content="OBMER"><meta name="description" content="Обмер помещений, планы стен, проёмы и экспорт для Archicad.">
@@ -14,6 +14,7 @@
 <div id="v3" hidden><canvas id="c3" aria-label="3D-вид"></canvas><div class="row"><button id="low3">Срезать стены</button><button id="close3">Закрыть</button></div></div>
 <canvas id="c" aria-label="План"></canvas>
 <footer>
+<div class="editor-scroll">
 <div id="info"></div><div id="hint" role="status"></div>
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
@@ -22,6 +23,7 @@
 <div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button></div></div>
 <div id="opn" hidden><div class="row"><label style="flex:1">Ширина<input id="ov" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Отступ<input id="oo" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Высота<input id="oh" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">От пола<input id="os" type="number" inputmode="numeric" style="width:100%"></label></div><div class="row" style="margin-top:5px"><button id="odel">Удалить проём</button></div></div>
 <div id="furn" hidden><div class="row" style="align-items:center"><label for="fw">Ш</label><input id="fw" type="number" inputmode="numeric"><label for="fd">Г</label><input id="fd" type="number" inputmode="numeric"><label for="fh">В</label><input id="fh" type="number" inputmode="numeric"></div><div class="row" style="margin-top:5px"><select id="fm" aria-label="Материал"></select><button id="frot">Повернуть</button><button id="fcopy">Копия</button><button id="fdel">Удалить</button></div></div>
+</div>
 <div class="row bar"><button id="wall">+ Стена</button><button id="mebel">Мебель</button><button id="d3">3D</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
 </footer>
 <script src="js/core.js"></script>

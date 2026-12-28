@@ -1,5 +1,5 @@
 /* Versioned app shell: all required files must be cached before activation. */
-const C='obmer-v17.2-face-measurements';
+const C='obmer-v17.3-fixed-panels';
 const CORE=['./','index.html','manifest.json','style.css','js/core.js','js/state.js','js/geometry.js','js/dimensions.js','js/export.js','js/app.js','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const urls=CORE.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
