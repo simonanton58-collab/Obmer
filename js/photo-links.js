@@ -40,7 +40,8 @@ function updateSelectedWallCard(){
  const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;if(!w)return;
  const count=photosForWall(w.i,w.inner,w.side).length;
  $('selectedWallTitle').textContent=wallTitle(w.i,w.inner,w.side);
- $('selectedWallDetail').textContent='Длина '+Math.round(w.L)+' мм · толщина '+Math.round(w.t)+' мм · фото '+count;
+ $('selectedWallDetail').textContent='Длина '+Math.round(w.L)+' мм · толщина '+(w.inner||!profile240(w.i)?Math.round(w.t):Math.min(...profile240(w.i).map(v=>v[1]))+'–'+Math.max(...profile240(w.i).map(v=>v[1])))+' мм · фото '+count;
+ $('thProfileButton240').hidden=w.inner;
  $('selectedWallView').textContent='Развёртка / фото'+(count?' ('+count+')':'');
 }
 function bindSelectedWallCard(){

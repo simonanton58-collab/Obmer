@@ -106,3 +106,10 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
 /* Quick survey mode: only common actions on the working screen. */
 #quickBar230{margin-top:4px}
 body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.quick230 #save,body.quick230 #savei,body.quick230 #bt,body.quick230 #locks,body.quick230 #finishes,body.quick230 #elevations,body.quick230 #routes21,body.quick230 #sections230,body.quick230 #features230,body.quick230 #fSaveLibrary22,body.quick230 #flocks,body.quick230 #xsplit,body.quick230 #xmerge,body.quick230 #xparallel,body.quick230 #xlock{display:none!important}
+/* One-handed layout: move project navigation below the working controls. */
+@media screen and (max-width:680px){
+ body.oneHand240>.row.top{order:3;padding:5px 4px max(5px,env(safe-area-inset-bottom));background:var(--panel)}
+ body.oneHand240>footer{order:2;max-height:54%}
+ body.oneHand240 #quickBar230 button,body.oneHand240 .bar button,body.oneHand240>.row.top button,body.oneHand240>.row.top select{min-height:44px}
+ body.oneHand240 .bar{grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,minmax(33px,.64fr))}
+}

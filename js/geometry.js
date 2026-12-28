@@ -1,7 +1,7 @@
 function faces(){const n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q=s.p[(i+1)%n];return v+p[0]*q[1]-q[0]*p[1]},0)<0?-1:1;
-const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t,sh=p=>[p[0]+nv[0]*t,p[1]+nv[1]*t];return{a,b,u,t,sh,o0:sh(a),o1:sh(b)}});
+const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],nv=[u[1]*sg,-u[0]*sg],base=s.tw[i]??s.t,profile=profile240(i),t=profile?Math.max(...profile.map(v=>v[1])):base,sh=p=>{const th=thicknessAt240(profile,((p[0]-a[0])*u[0]+(p[1]-a[1])*u[1])/l,base);return[p[0]+nv[0]*th,p[1]+nv[1]*th]};return{a,b,u,t,profile,sh,o0:sh(a),o1:sh(b)}});
 f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
-const p=w.sh(w.a),q=v.sh(v.a),k=((q[0]-p[0])*v.u[1]-(q[1]-p[1])*v.u[0])/cr,x=[p[0]+w.u[0]*k,p[1]+w.u[1]*k];if(Math.hypot(x[0]-w.b[0],x[1]-w.b[1])<=Math.max(w.t,v.t,1)*6){w.o1=x;v.o0=x}});return f}
+const p=w.sh(w.a),q=v.sh(v.a);let x;if(w.profile||v.profile){const u=w.profile?w.sh(at(w.a,w.b,Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])*w.profile.at(-2)[0])):p, a=w.sh(w.b), b=v.profile?v.sh(at(v.a,v.b,Math.hypot(v.b[0]-v.a[0],v.b[1]-v.a[1])*v.profile[1][0])):v.sh(v.b);x=OBMERCore.intersection(u,a,q,b)?.p;if(!x)return}else{const k=((q[0]-p[0])*v.u[1]-(q[1]-p[1])*v.u[0])/cr;x=[p[0]+w.u[0]*k,p[1]+w.u[1]*k]}if(Math.hypot(x[0]-w.b[0],x[1]-w.b[1])<=Math.max(w.t,v.t,1)*6){w.o1=x;v.o0=x}});return f}
 function solve(){const W=walls(),ax=W.map(([a,b])=>Math.abs(a[1]-b[1])<1?1:Math.abs(a[0]-b[0])<1?0:-1);
 const C=W.filter(w=>s.m[w[2]]).map(w=>[w[2],(w[2]+1)%s.p.length,s.m[w[2]]]).concat(s.d.filter(d=>d[2]),(s.locks||[]).filter(q=>q.kind==='outer'&&W[q.i]).map(q=>[q.i,(q.i+1)%s.p.length,q.value]));
 for(let k=0;k<3000;k++){for(const[i,j,L]of C){const p=s.p[i],q=s.p[j],x=q[0]-p[0],y=q[1]-p[1],r=Math.hypot(x,y)||1,f=(r-L)/r/2;p[0]+=x*f;p[1]+=y*f;q[0]-=x*f;q[1]-=y*f}
@@ -21,7 +21,7 @@ for(const p of[c,d]){const t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l/l;if(t>0&&t<1&&Ma
 T.sort((x,y)=>x-y);for(let i=1;i<T.length;i++){if((T[i]-T[i-1])*l<1)continue;const at_=t=>[a[0]+dx*t,a[1]+dy*t],p=at_(T[i-1]),q=at_(T[i]),m=at_((T[i-1]+T[i])/2),nx=-dy/l,ny=dx/l;
 if(inside(m[0]+nx,m[1]+ny)!=inside(m[0]-nx,m[1]-ny))out.set([p,q].map(v=>Math.round(v[0])+','+Math.round(v[1])).sort().join(';'),[p,q])}}
 return[...out.values()]}
-function solids(){const P=[];faces().forEach((w,i)=>{if(!w.t)return;let a=w.a,o=w.o0;for(const q of s.o.filter(q=>q.w==i).sort((x,y)=>x.off-y.off)){const p=at(w.a,w.b,q.off),e=at(w.a,w.b,q.off+q.wd);P.push([a,p,w.sh(p),o]);a=e;o=w.sh(e)}P.push([a,w.b,w.o1,o])});
+function solids(){const P=[];faces().forEach((w,i)=>{if(!w.t)return;if(w.profile){let from=0;for(const q of s.o.filter(q=>q.w==i).sort((a,b)=>a.off-b.off)){P.push(...wallRuns240(w,from,q.off));from=q.off+q.wd}P.push(...wallRuns240(w,from));return}let a=w.a,o=w.o0;for(const q of s.o.filter(q=>q.w==i).sort((x,y)=>x.off-y.off)){const p=at(w.a,w.b,q.off),e=at(w.a,w.b,q.off+q.wd);P.push([a,p,w.sh(p),o]);a=e;o=w.sh(e)}P.push([a,w.b,w.o1,o])});
 return P.concat(partitionSolids())}
 function straighten(w,end){const m=w[end],o=w[end=='a'?'b':'a'],dx=Math.abs(m[0]-o[0]),dy=Math.abs(m[1]-o[1]);if(dy<dx*.2)m[1]=o[1];else if(dx<dy*.2)m[0]=o[0]}
 function attach(w,end){const e=w[end],o=w[end=='a'?'b':'a'],l=Math.hypot(e[0]-o[0],e[1]-o[1])||1,u=[(e[0]-o[0])/l,(e[1]-o[1])/l];let best=null;
@@ -179,3 +179,4 @@ function fixedPartitionEnd(w,e){
   return Math.hypot(p[0]-v.a[0],p[1]-v.a[1])>1&&Math.hypot(p[0]-v.b[0],p[1]-v.b[1])>1;
  });
 }
+
