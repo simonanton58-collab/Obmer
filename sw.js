@@ -1,4 +1,14 @@
-const C='obmer-v16',CORE=['./','index.html','manifest.json'],EXTRA=['icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
-self.oninstall=e=>e.waitUntil(caches.open(C).then(c=>c.addAll(CORE).then(()=>Promise.all(EXTRA.map(f=>c.add(f).catch(()=>{}))))).then(()=>self.skipWaiting()));
-self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('obmer-')&&k!==C).map(k=>caches.delete(k)))).then(()=>clients.claim()));
-self.onfetch=e=>{if(e.request.method!='GET')return;e.respondWith(fetch(e.request).then(r=>{if(r.ok){const x=r.clone();caches.open(C).then(c=>c.put(e.request,x))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode=='navigate'?caches.match('index.html'):Response.error()))))};
+/* Versioned app shell: all required files must be cached before activation. */
+const C='obmer-v17-stability-1';
+const CORE=['./','index.html','manifest.json','style.css','js/core.js','js/state.js','js/geometry.js','js/dimensions.js','js/export.js','js/app.js','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const urls=CORE.map(path=>new URL(path,self.registration.scope).href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('obmer-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
+  const url=new URL(e.request.url);url.search='';url.hash='';
+  if(e.request.mode==='navigate'&&url.href.startsWith(self.registration.scope)){
+    e.respondWith(caches.open(C).then(async c=>(await c.match(new URL('index.html',self.registration.scope).href))||fetch(e.request)));return;
+  }
+  if(urls.includes(url.href))e.respondWith(caches.open(C).then(async c=>(await c.match(url.href))||fetch(e.request)));
+});
