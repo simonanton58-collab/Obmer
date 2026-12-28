@@ -239,9 +239,9 @@ $('clear').onclick=()=>{if(!armed){armed=true;return draw('Нажмите «Оч
 armed=false;resetDraft();snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=fs=os=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
 $('save').hidden=false;
 $('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
-saveFile(ifc(),'obmer-foreman.ifc','application/x-step');draw('Файл obmer-foreman.ifc отправлен в «Загрузки».')};
+saveFile(ifc(),'Prorab.ifc','application/x-step');draw('Файл Prorab.ifc отправлен в «Загрузки».')};
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
-saveFile(dxf(),'obmer-foreman.dxf','application/dxf');draw('Файл obmer-foreman.dxf отправлен в «Загрузки».')};
+saveFile(dxf(),'Prorab.dxf','application/dxf');draw('Файл Prorab.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function saveFile(data,name,type){const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1);
 const download=()=>{const u=URL.createObjectURL(new Blob([data],{type})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)};
@@ -342,7 +342,7 @@ function blePayload(e){
  if(text){const m=text.match(/(?:^|[^\d])(\d+(?:[.,]\d+)?)\s*(mm|мм|cm|см|m|м)?(?:$|[^a-zа-я])/i);if(m){let n=Number(m[1].replace(',','.'));const u=(m[2]||'mm').toLowerCase();if(['cm','см'].includes(u))n*=10;if(['m','м'].includes(u))n*=1000;if(Number.isFinite(n)&&n>0&&n<100000){const inp=$('blemm');if(inp)inp.value=Math.round(n);bleStatus('Получено значение-кандидат: '+Math.round(n)+' мм. Проверьте и нажмите «Вставить».')}}}
 }
 async function bleConnect(){
- if(!navigator.bluetooth)return bleStatus('Web Bluetooth недоступен. Открой OBMER по HTTPS в Chrome на Android.');
+ if(!navigator.bluetooth)return bleStatus('Web Bluetooth недоступен. Открой Prorab по HTTPS в Chrome на Android.');
  try{
   const custom=$('bleuuid')?.value.trim();const optional=[...bleUUIDs];if(custom)optional.push(custom);
   bleStatus('Выбери дальномер в системном окне Bluetooth…');
@@ -363,7 +363,7 @@ async function bleConnect(){
  }catch(err){bleStatus(err.name==='NotFoundError'?'Устройство не выбрано.':(err.message||'Не удалось подключиться.'));bleLogAdd('Ошибка: '+err.message)}
 }
 function bleDialog(){
- show(`<b>Подключение дальномера</b><div class="toolnote">OBMER ищет BLE-устройства, подключается и показывает доступные GATT-сервисы и данные. Для автоматического измерения потребуется проверить протокол конкретной модели.</div><label>UUID пользовательского сервиса (если известен)<input id="bleuuid" placeholder="Например: 0000xxxx-0000-1000-8000-00805f9b34fb" style="width:100%"></label><div class="row"><button id="bleconnect">Найти и подключить</button><button id="bledisconnect">Отключить</button></div><div id="blestatus" class="toolnote">Не подключено.</div><div class="blelog" id="blelog">Пока нет данных.</div><b>Вставить измерение</b><div class="measurebox"><input id="blemm" type="number" inputmode="decimal" placeholder="Расстояние, мм"><button id="bleapply">Вставить в стену</button></div><div class="toolnote">Сначала выбери стену на плане. Для внутренней стены выбери её нажатием. Значение проверяй перед применением.</div>`);
+ show(`<b>Подключение дальномера</b><div class="toolnote">Prorab ищет BLE-устройства, подключается и показывает доступные GATT-сервисы и данные. Для автоматического измерения потребуется проверить протокол конкретной модели.</div><label>UUID пользовательского сервиса (если известен)<input id="bleuuid" placeholder="Например: 0000xxxx-0000-1000-8000-00805f9b34fb" style="width:100%"></label><div class="row"><button id="bleconnect">Найти и подключить</button><button id="bledisconnect">Отключить</button></div><div id="blestatus" class="toolnote">Не подключено.</div><div class="blelog" id="blelog">Пока нет данных.</div><b>Вставить измерение</b><div class="measurebox"><input id="blemm" type="number" inputmode="decimal" placeholder="Расстояние, мм"><button id="bleapply">Вставить в стену</button></div><div class="toolnote">Сначала выбери стену на плане. Для внутренней стены выбери её нажатием. Значение проверяй перед применением.</div>`);
  $('bleconnect').onclick=bleConnect;
  $('bledisconnect').onclick=()=>{if(bleDevice?.gatt?.connected)bleDevice.gatt.disconnect();bleServer=null;bleStatus('Отключено.');bleRender()};
  $('bleapply').onclick=()=>{const v=Number($('blemm').value);if(!(v>0&&v<100000))return bleStatus('Введите корректную длину в миллиметрах.');
@@ -414,7 +414,7 @@ $('body').onclick=e=>{const d=e.target.dataset;if(d.o!==undefined){go(+d.o,0);dl
 if(d.a=='new'){const n=prompt('Название объекта');if(n){db.list.push(obj(n));go(db.list.length-1,0);projects()}}
 if(d.a=='name'){const n=prompt('Новое название',P().name);if(n){P().name=n;save();bar();projects()}}
 if(d.a=='del'){if(!confirm('Удалить объект «'+P().name+'» со всеми планами?'))return;db.list.splice(db.i,1);if(!db.list.length)db.list.push(obj('Объект 1'));go(0,0);projects()}
-if(d.a=='out'){saveFile(JSON.stringify(db),'OBMER-foreman-backup.json','application/json')}
+if(d.a=='out'){saveFile(JSON.stringify(db),'Prorab-backup.json','application/json')}
 if(d.a=='in')$('file').click()};
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;
 try{const v=JSON.parse(await f.text());if(!OBMERCore.validDatabase(v))throw 0;

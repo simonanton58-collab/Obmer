@@ -1,6 +1,6 @@
 {
-  "name": "OBMER Прораб — обмер помещений",
-  "short_name": "OBMER Прораб",
+  "name": "Prorab",
+  "short_name": "Prorab",
   "description": "Обмер помещений для прорабов: планы, проёмы, расчёты и отчёты.",
   "lang": "ru",
   "start_url": "./",
