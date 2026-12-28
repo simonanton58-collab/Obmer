@@ -228,7 +228,7 @@ g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n
 if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
 let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
 const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
-$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
+if(info){const pl=plinth(s);info+=` · плинтус ${pl.toFixed(2)} м`}$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
 s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}{const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])||1,o=w.t/2+13/z,spots=SPOTS.flatMap(t=>[1,-1].map(side=>{const m=along(w.a,w.b,t);return[m[0]+(w.b[1]-w.a[1])/L*o*side,m[1]-(w.b[0]-w.a[0])/L*o*side]}));dimLabel(len(w.a,w.b),spots,col,Math.atan2(w.b[1]-w.a[1],w.b[0]-w.a[0]),L*z)}
 for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
@@ -408,6 +408,21 @@ navigator.storage?.persist?.().catch(()=>{})}
 catch(e){let moved=false;try{moved=!!localStorage.getItem('obmer-idb')}catch(x){}
 if(moved)alert('Не удалось открыть сохранённые проекты. Изменения сейчас не сохраняются. Закройте приложение и откройте снова.');else store='ls'}
 document.body.inert=false}
+// Skirting length in metres: every wall face that touches the floor, minus doorways.
+function plinth(r){const p=r.p,n=p.length;if(!r.closed||n<3)return null;
+const sg=p.reduce((t,a,i)=>{const b=p[(i+1)%n];return t+a[0]*b[1]-b[0]*a[1]},0)<0?-1:1,X=r.x||[];
+const frame=p.map((a,i)=>{const b=p[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=(b[1]-a[1])/l*sg*400,y=-(b[0]-a[0])/l*sg*400;return[a,b,[b[0]+x,b[1]+y],[a[0]+x,a[1]+y]]});
+const off=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return{t:((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l,d:Math.abs((q[0]-a[0])*dy-(q[1]-a[1])*dx)/l,l}};
+const inRoom=m=>p.some((a,i)=>{const o=off(m,a,p[(i+1)%n]);return o.d<2&&o.t>-2&&o.t<o.l+2})||p.reduce((c,a,i)=>{const b=p[(i+1)%n];return(a[1]>m[1])!=(b[1]>m[1])&&m[0]<a[0]+(m[1]-a[1])/(b[1]-a[1])*(b[0]-a[0])?!c:c},false);
+const faces_=union(frame.concat(X.map(rect))).filter(([a,b])=>inRoom([(a[0]+b[0])/2,(a[1]+b[1])/2]));
+const isDoor=o=>o.t=='d'||o.sill===0,holes=[];
+for(const o of(r.o||[]).filter(isDoor)){const a=p[o.w],b=p[(o.w+1)%n];if(a&&b)holes.push([at(a,b,o.off),at(a,b,o.off+o.wd)])}
+for(const w of X)for(const d of doors(w)){const q=gap(w,d);holes.push([q[0],q[1]],[q[3],q[2]])}
+let total=0;for(const[a,b]of faces_){const l=Math.hypot(b[0]-a[0],b[1]-a[1]);total+=l;
+for(const[c,d]of holes){const u=off(c,a,b),v=off(d,a,b);if(u.d<3&&v.d<3)total-=Math.max(0,Math.min(l,Math.max(u.t,v.t))-Math.max(0,Math.min(u.t,v.t)))}}
+return total/1000}
+function planks(){const L=+$('plen').value,res=+$('pres').value;if(!(L>=500&&res>=0))return;db.plank=L;db.res=res;save();
+const total=P().rooms.reduce((t,r)=>t+(plinth(r.s)||0),0);$('pout').textContent=`Плинтус ${total.toFixed(2)} м, с запасом ${(total*(1+res/100)).toFixed(2)} м: планок ${Math.ceil(total*(1+res/100)*1000/L-1e-9)} шт.`}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
 function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
@@ -470,8 +485,8 @@ $('bt').onclick=bleDialog;
 function projects(){show('<b>Объекты</b>'+db.list.map((o,i)=>`<button data-o="${i}">${i==db.i?'✓ ':''}${esc(o.name)}</button>`).join('')+
 `<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
 $('notes').oninput=()=>{P().notes=$('notes').value;save()}}
-function summary(){const t=[0,0,0];const rows=P().rooms.map(r=>{const v=stats(r.s);if(v)v.forEach((x,k)=>t[k]+=x);return`<tr><td>${esc(r.name)}</td>${v?v.map(x=>`<td>${x.toFixed(2)}</td>`).join(''):'<td colspan="3">контур не замкнут</td>'}</tr>`}).join('');
-show(`<b>Сводка: ${esc(P().name)}</b><table><tr><th>План</th><th>Пол, м²</th><th>Периметр, м</th><th>Стены, м²</th></tr>${rows}<tr><th>Итого</th>${t.map(x=>`<th>${x.toFixed(2)}</th>`).join('')}</tr></table><button id="pdf">PDF-отчёт</button>`);$('pdf').onclick=report}
+function summary(){const t=[0,0,0];const rows=P().rooms.map(r=>{const v=stats(r.s);if(v)v.forEach((x,k)=>t[k]+=x);return`<tr><td>${esc(r.name)}</td>${v?v.map(x=>`<td>${x.toFixed(2)}</td>`).join(''):'<td colspan="4">контур не замкнут</td>'}${v?`<td>${plinth(r.s).toFixed(2)}</td>`:''}</tr>`}).join('');
+show(`<b>Сводка: ${esc(P().name)}</b><table><tr><th>План</th><th>Пол, м²</th><th>Периметр, м</th><th>Стены, м²</th><th>Плинтус, м</th></tr>${rows}<tr><th>Итого</th>${t.map(x=>`<th>${x.toFixed(2)}</th>`).join('')}<th>${P().rooms.reduce((a,r)=>a+(plinth(r.s)||0),0).toFixed(2)}</th></tr></table><div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="${db.plank||2500}" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="${db.res??5}" style="width:100%"></label></div><div id="pout"></div><button id="pdf">PDF-отчёт</button>`);$('pdf').onclick=report;$('plen').onchange=$('pres').onchange=planks;planks()}
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
 $('rooms').onchange=()=>go(db.i,+$('rooms').value);
 $('room').onclick=()=>{const n=prompt('Название нового плана (комнаты)','План '+(P().rooms.length+1));if(!n)return;P().rooms.push({name:n,s:empty()});go(db.i,P().rooms.length-1)};
@@ -507,7 +522,7 @@ $('pback').onclick=photos;$('pundo').onclick=()=>{f.lines.pop();save();photo(k)}
 $('pfile').onchange=async()=>{const file=$('pfile').files[0];$('pfile').value='';if(!file)return;const im=await createImageBitmap(file),k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
 (P().photos=P().photos||[]).push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[]});save();photos()};
 function report(){dlg.close();const j0=db.j,root=document.documentElement,theme=root.dataset.theme;root.dataset.theme='light';let html=`<h2>${esc(P().name)}</h2>`;
-P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², периметр ${v[1].toFixed(2)} м, стены ${v[2].toFixed(2)} м²</p>`:'')+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
+P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², периметр ${v[1].toFixed(2)} м, стены ${v[2].toFixed(2)} м², плинтус ${plinth(s).toFixed(2)} м</p>`:'')+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
 html+=(P().photos||[]).map(photoSvg).join('')+`<p style="white-space:pre-wrap">${esc(P().notes)}</p>`;
 if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
