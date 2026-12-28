@@ -531,16 +531,21 @@ $('pnote').onchange=()=>{f.note=$('pnote').value;save()};$('plink').onclick=()=>
 $('pfile').onchange=async()=>{const file=$('pfile').files[0],link=pendingPhotoWall,project=P();pendingPhotoWall=null;$('pfile').value='';if(!file)return;let im;try{im=await createImageBitmap(file)}catch(e){alert('Не удалось открыть фото.');return}const k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);im.close?.();
 if(P()!==project)return alert('Проект изменился. Добавьте фото повторно.');const list=P().photos=P().photos||[];list.push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[],...(link?{link}:{})});save();if(link||!walls().length&&!s.x.length)photo(list.length-1);else choosePhotoWall(list.length-1)};
 function report(options={}){
- dlg.close();options={paper:'A4',orientation:'landscape',scale:0,elev:true,engineering:true,furniture:true,photos:true,...options};const original=s,j0=db.j,x0=xs;let page=0;
- const project=P(),allRooms=project.rooms.flatMap(r=>roomModel(r.s).rooms),section=(title,body,cls='album-page')=>'<section class="'+cls+'"><div class="album-head"><span>'+esc(project.name)+'</span><span>Лист '+(++page)+'</span></div><h2>'+esc(title)+'</h2>'+body+'</section>';
- let html='<style>@page{size:'+ (options.paper==='A3'?'A3':'A4')+' '+(options.orientation==='portrait'?'portrait':'landscape')+';margin:14mm}</style>'+section('OBMER · Обмерный альбом','<p>Планов: '+project.rooms.length+' · помещений: '+allRooms.length+'</p><p>'+esc(new Date().toLocaleDateString('ru-RU'))+'</p><p style="white-space:pre-wrap">'+esc(project.notes||'')+'</p><h3>Ведомость отделки объекта</h3>'+finishTable(allRooms)+'<h3>Ведомость объёмов работ</h3>'+workTable21(project.rooms.map(r=>r.s)),'album-cover');
+ dlg.close();options={paper:'A4',orientation:'landscape',scale:0,elev:true,engineering:true,furniture:true,photos:true,...options};const original=s,j0=db.j,x0=xs;
+ const project=P(),allRooms=project.rooms.flatMap(r=>roomModel(r.s).rooms),album=albumComposer(project,options);
+ album.tables('OBMER · Обмерный альбом',[['Ведомость отделки объекта',finishTable(allRooms)],['Ведомость объёмов работ',workTable21(project.rooms.map(r=>r.s))]],'<div class="album-project"><b>'+esc(project.name)+'</b><p>Планов: '+project.rooms.length+' · помещений: '+allRooms.length+' · '+esc(new Date().toLocaleDateString('ru-RU'))+'</p>'+(project.notes?'<p class="album-note">'+esc(project.notes)+'</p>':'')+'</div>','album-cover');
  try{project.rooms.forEach((r,j)=>{s=r.s;db.j=j;xs=-1;const m=roomModel(s),v=stats(s),saved=s.layers;s.layers={};try{
- html+=section(r.name+' · План',planPrintSvg(options));
- html+=section(r.name+' · Ведомости',(v?'<p>Пол '+v[0].toFixed(2)+' м², периметр '+v[1].toFixed(2)+' м, стены '+v[2].toFixed(2)+' м², плинтус '+plinth(s).toFixed(2)+' м</p>':'')+roomTable(m)+'<h3>Высоты потолков</h3>'+ceilingTable(m)+'<h3>Ведомость проёмов</h3>'+openingTable(s)+(options.engineering?'<h3>Инженерные точки</h3>'+engineeringTable(s):'')+'<h3>Отделка</h3>'+finishTable(m.rooms)+'<h3>Ведомость объёмов работ</h3>'+workTable21([s]));
- if(options.elev||options.photos)for(const e of elevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;html+=section(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side)+wallFinishTable21(e.i,e.inner,e.side,undefined,false),'album-elevation');for(const {f,i} of attached)html+=section(e.name+' · Фото '+(i+1),'<p>'+esc(r.name)+'</p><p>'+esc(f.note||'')+'</p>'+photoSvg(f));}
- }finally{s.layers=saved}});if(options.photos)for(const [i,f] of (project.photos||[]).entries())if(!resolvePhotoWall(f))html+=section('Фото '+(i+1),'<p>'+photoLinkText(f)+'</p><p>'+esc(f.note||'')+'</p>'+photoSvg(f));
+ album.plan(r.name+' · План',planPrintSvg(options));
+ const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Отделка',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
+ album.tables(r.name+' · Ведомости',tables,v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':'');
+ if(options.elev||options.photos)for(const e of elevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;
+ album.wall(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),wallFinishTable21(e.i,e.inner,e.side,undefined,false));
+ if(attached.length)album.photos(e.name,attached,r.name,true);
+ }
+ }finally{s.layers=saved}});
+ if(options.photos){const unlinked=(project.photos||[]).map((f,i)=>({f,i})).filter(({f})=>!resolvePhotoWall(f));if(unlinked.length)album.photos('Без привязки к стене',unlinked)}
  }finally{s=original;db.j=j0;xs=x0}
- $('print').innerHTML=html;setTimeout(()=>print(),300)}
+ $('print').innerHTML=album.render();setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
 // 3D view: walls are prisms built from the plan, drawn back to front.
 let yaw=.6,pitch=.9,zoom3=1,pan3X=0,pan3Y=0,low=false,transparent3=false,showCeiling3=false,isolateRoom3=-1;const pts3=new Map();

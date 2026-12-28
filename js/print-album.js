@@ -3,11 +3,11 @@ function printOptions(){
  show('<b>Обмерный альбом PDF</b><label>Формат<select id="paper"><option>A4</option><option>A3</option></select></label><label>Ориентация<select id="orientation"><option value="landscape">Альбомная</option><option value="portrait">Книжная</option></select></label><label>Масштаб<select id="printScale"><option value="0">Авто</option><option value="50">1:50</option><option value="100">1:100</option><option value="25">1:25</option></select></label><label><input id="printElev" type="checkbox" checked> Развёртки всех стен</label><label><input id="printEng" type="checkbox" checked> Электрика и сантехника</label><label><input id="printFurniture" type="checkbox" checked> Мебель и оборудование</label><label><input id="printPhotos" type="checkbox" checked> Фотофиксация (с развёртками привязанных стен)</label><button id="printGo">Сформировать PDF</button>');
  $('printGo').onclick=()=>report({paper:$('paper').value,orientation:$('orientation').value,scale:+$('printScale').value,elev:$('printElev').checked,engineering:$('printEng').checked,furniture:$('printFurniture').checked,photos:$('printPhotos').checked});
 }
-function planPrintSvg(options){
- const parts=[],pts=[],nominal=options.scale||50,oldZ=z;z=4/nominal;
+function planPrintSvg(options,nominal=options.scale||50,attempt=0){
+ const parts=[],pts=[],oldZ=z;z=4/nominal;
  const add=(...p)=>pts.push(...p),pt=p=>p.map(v=>Math.round(v*10)/10).join(','),line=(a,b,col='#343c43',w=1)=>{add(a,b);parts.push('<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+w*nominal*.22+'"/>')},
  poly=(q,fill,stroke='#343c43')=>{add(...q);parts.push('<polygon points="'+q.map(pt).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+nominal*.19+'"/>')},
- label=(p,t,col='#343c43',rot=0,size=2.5)=>{const a=size*nominal,txt=String(t);add([p[0]-txt.length*a*.35,p[1]-a],[p[0]+txt.length*a*.35,p[1]+a]);parts.push('<text x="'+p[0]+'" y="'+p[1]+'" transform="rotate('+rot+' '+p[0]+' '+p[1]+')" fill="'+col+'" font-size="'+a+'" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+a*.18+'">'+esc(txt)+'</text>')};
+ label=(p,t,col='#343c43',rot=0,size=2.5)=>{const a=size*nominal,txt=String(t);const angle=rot*Math.PI/180,tx=txt.length*a*.35,rx=Math.abs(Math.cos(angle))*tx+Math.abs(Math.sin(angle))*a,ry=Math.abs(Math.sin(angle))*tx+Math.abs(Math.cos(angle))*a;add([p[0]-rx,p[1]-ry],[p[0]+rx,p[1]+ry]);parts.push('<text x="'+p[0]+'" y="'+p[1]+'" transform="rotate('+rot+' '+p[0]+' '+p[1]+')" fill="'+col+'" font-size="'+a+'" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+a*.18+'">'+esc(txt)+'</text>')};
  try{
   for(const q of solids())poly(q,'#d9dce0','none');
   for(const [a,b] of union(solids()))line(a,b);
@@ -23,7 +23,103 @@ function planPrintSvg(options){
  }finally{z=oldZ}
  if(!pts.length)return '<p>План пуст.</p>';
  const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),pad=nominal*3,x=Math.min(...X)-pad,y=Math.min(...Y)-pad,w=Math.max(...X)-x+pad,h=Math.max(...Y)-y+pad;
- const a=options.paper==='A3'?[297,420]:[210,297],land=options.orientation==='landscape',pw=(land?a[1]:a[0])-28,ph=(land?a[0]:a[1])-48;
- const fit=Math.max(w/pw,h/ph),scale=options.scale&&options.scale>=fit?options.scale:Math.max(1,Math.ceil(fit/5)*5);
+ const paper=albumPaper(options),pw=paper.w-2,ph=paper.bodyH-9;
+ const fit=Math.max(w/pw,h/ph),scale=options.scale&&options.scale>=fit?options.scale:Math.max(5,Math.ceil(fit/5)*5);if(attempt<2&&Math.abs(nominal-scale)>1)return planPrintSvg(options,scale,attempt+1);
  return '<p>Масштаб 1:'+scale+(options.scale&&scale!==options.scale?' (авто: исходный не помещается)':'')+' · печать 100 %</p><svg class="print-plan" xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(' ')+'" style="width:'+(w/scale)+'mm;height:'+(h/scale)+'mm;max-height:none;max-width:none" font-family="Arial,sans-serif">'+parts.join('')+'</svg>';
+}
+
+/* Physical-sheet album composer. All measured sizes are in mm, not viewport px. */
+function albumPaper(options){
+ const [short,long]=options.paper==='A3'?[297,420]:[210,297],portrait=options.orientation==='portrait',margin=12;
+ const W=portrait?short:long,H=portrait?long:short;
+ return {W,H,margin,w:W-2*margin,h:H-2*margin,bodyH:H-2*margin-28};
+}
+function albumPlain(html){return String(html||'').replace(/<br\s*\/?>/gi,'\n').replace(/<\/(?:p|div|h[1-6])>/gi,'\n').replace(/<[^>]*>/g,'').replace(/&#\d+;|&[a-z]+;/gi,'x')}
+function albumTextHeight(html,w,mm=4.2){
+ const lines=albumPlain(html).split('\n').filter(Boolean);if(!lines.length)return 0;
+ return lines.reduce((sum,t)=>sum+Math.max(1,Math.ceil(t.length/Math.max(10,w/1.75))),0)*mm+2;
+}
+function albumRowHeight(row,w,cols){
+ const cells=[...row.matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)<\/t[dh]>/gi)];
+ return Math.max(6.5,...cells.map(c=>albumTextHeight(c[2],w*(Number(c[1].match(/colspan="(\d+)"/)?.[1])||1)/cols-4,4)+2));
+}
+function albumTableData(html){
+ const table=html.match(/<table\b[^>]*>([\s\S]*?)<\/table>/i);if(!table)return null;
+ const rows=table[1].match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)||[];if(!rows.length)return null;
+ const header=rows.shift(),cols=Math.max(1,(header.match(/<t[dh]\b/gi)||[]).length);
+ const note=(html.slice(table.index+table[0].length).match(/<small\b[^>]*>[\s\S]*?<\/small>/gi)||[]).join('');
+ return {header,rows,cols,note};
+}
+function albumFit(w,h,maxW,maxH){
+ const k=Math.min(maxW/Math.max(1,w),maxH/Math.max(1,h));return {w:w*k,h:h*k};
+}
+function albumSvg(svg,maxW,maxH,cls){
+ const view=svg.match(/viewBox="([^"]+)"/)?.[1].split(/\s+/).map(Number)||[0,0,1,1],size=albumFit(view[2],view[3],maxW,maxH);
+ const html=svg.replace(/<svg\b([^>]*)>/i,(_,attrs)=>'<svg '+attrs.replace(/\s(?:width|height|style|class|xmlns)="[^"]*"/gi,'')+' class="'+cls+'" style="width:'+size.w.toFixed(2)+'mm;height:'+size.h.toFixed(2)+'mm" xmlns="http://www.w3.org/2000/svg">');
+ return {...size,html};
+}
+function albumComposer(project,options){
+ const paper=albumPaper(options),pages=[];let page=null;
+ const start=(title,kind='album-page')=>{page={title,kind,html:'',remaining:paper.bodyH};pages.push(page);return page};
+ const continuation=(title,kind='album-page')=>start(title+' · продолжение',kind);
+ const put=(html,height)=>{page.html+=html;page.remaining-=height};
+ function table(title,html,sectionTitle,kind='album-page'){
+  const data=albumTableData(html),head=title?'<h3>'+esc(title)+'</h3>':'',headingH=title?9:0;
+  if(!data){const h=albumTextHeight(html,paper.w)+headingH+3;if(page.remaining<h&&page.html)continuation(sectionTitle,kind);put('<div class="album-table-block">'+head+html+'</div>',h);return}
+  const headH=albumRowHeight(data.header,paper.w,data.cols),noteH=albumTextHeight(data.note,paper.w),rows=data.rows.slice();let first=true;
+  do{
+   const nextH=rows.length?albumRowHeight(rows[0],paper.w,data.cols):0;
+   if(page.remaining<headingH+headH+nextH+5&&page.html)continuation(sectionTitle,kind);
+   let h=headingH+headH+5,batch=[];
+   while(rows.length){const rh=albumRowHeight(rows[0],paper.w,data.cols),last=rows.length===1;
+    if(batch.length&&h+rh+(last?noteH:0)>page.remaining)break;
+    if(!batch.length&&h+rh>page.remaining&&page.html){continuation(sectionTitle,kind)}
+    batch.push(rows.shift());h+=rh;
+   }
+   const caption=title?'<h3>'+esc(title)+(first?'':' · продолжение')+'</h3>':'';
+   const last=!rows.length,tail=last?data.note:'';
+   put('<div class="album-table-block">'+caption+'<table><thead>'+data.header+'</thead><tbody>'+batch.join('')+'</tbody></table>'+tail+'</div>',h+(last?noteH:0));
+   first=false;if(rows.length)continuation(sectionTitle,kind);
+  }while(rows.length)
+ }
+ function tables(title,items,intro='',kind='album-page'){
+  start(title,kind);if(intro)put(intro,albumTextHeight(intro,paper.w)+8);for(const t of items)table(t[0],t[1],title,kind);
+ }
+ function plan(title,svg){start(title,'album-plan-sheet');put(svg,paper.bodyH)}
+ function wall(title,markup,finishes){
+  start(title,'album-elevation');const end=markup.indexOf('</svg>');
+  if(end<0){put(markup,albumTextHeight(markup,paper.w));return}
+  const rest=markup.slice(end+6),data=albumTableData(rest),finishData=albumTableData(finishes);
+  const estimated=[data,finishData].filter(Boolean).reduce((sum,d)=>sum+albumRowHeight(d.header,paper.w,d.cols)+d.rows.reduce((t,r)=>t+albumRowHeight(r,paper.w,d.cols),0)+10,0);
+  const maxH=Math.min(paper.bodyH*.76,Math.max(paper.bodyH*.47,paper.bodyH-estimated-4));
+  const drawing=albumSvg(markup.slice(0,end+6),paper.w,maxH,'album-wall-svg');put(drawing.html,drawing.h+3);
+  if(rest)table('Размеры и элементы',rest,title,'album-elevation');if(finishes)table('Отделка поверхности',finishes,title,'album-elevation');
+ }
+ function photos(title,rows,planName='',afterWall=false){
+  // Photos may use remaining space on the preceding wall sheet. Never
+  // shrink a marked-up image just to squeeze it into a small empty strip.
+  const landscape=paper.W>paper.H,space=paper.bodyH-5,gap=5;
+  const noteHeight=(f,w)=>albumTextHeight(esc(f.note||''),w)+8;
+  const fit=(f,w,h)=>albumFit(f.W,f.H,w,Math.max(1,h-noteHeight(f,w)));
+  const acceptable=(f,w,h)=>{const a=fit(f,w,h);return Math.min(a.w,a.h)>=58};
+  const cards=(group,cols,cellW,cellH)=>'<div class="album-photo-grid '+(cols===2?'album-photo-cols':'')+'">'+group.map(({f,i})=>{const svg=albumSvg(photoSvg(f),cellW,Math.max(1,cellH-noteHeight(f,cellW)),'album-photo-svg');return '<figure class="album-photo"><figcaption>Фото '+(i+1)+(planName?' · '+esc(planName):'')+'</figcaption>'+svg.html+(f.note?'<p>'+esc(f.note)+'</p>':'')+'</figure>'}).join('')+'</div>';
+  let n=0;
+  if(afterWall&&page&&rows.length&&page.remaining>=80){
+   const h=page.remaining-11,pair=rows.slice(0,2),w=(paper.w-gap)/2;
+   if(pair.length===2&&pair.every(({f})=>acceptable(f,w,h))){put('<h3>'+esc(title)+' · Фото '+pair.map(({i})=>i+1).join(', ')+'</h3>'+cards(pair,2,w,h),page.remaining);n=2}
+   else if(acceptable(pair[0].f,paper.w,h)){put('<h3>'+esc(title)+' · Фото '+(pair[0].i+1)+'</h3>'+cards([pair[0]],1,paper.w,h),page.remaining);n=1}
+  }
+  for(;n<rows.length;){
+   const pair=rows.slice(n,n+2),candidateW=landscape?(paper.w-gap)/2:paper.w,candidateH=landscape?space:(space-gap)/2;
+   const fitPair=pair.length===2&&pair.every(({f})=>acceptable(f,candidateW,candidateH));
+   const group=fitPair?pair:[pair[0]],cols=fitPair&&landscape?2:1,cellW=cols===2?candidateW:paper.w,cellH=fitPair?candidateH:space;
+   start(title+' · Фото '+group.map(({i})=>i+1).join(', '),'album-photo-sheet');
+   put(cards(group,cols,cellW,cellH),paper.bodyH);n+=group.length;
+  }
+ }
+ function render(){
+  const format=options.paper==='A3'?'A3':'A4',orientation=options.orientation==='portrait'?'portrait':'landscape';
+  return '<style>@page{size:'+format+' '+orientation+';margin:'+paper.margin+'mm}#print{--album-width:'+paper.w+'mm;--album-height:'+paper.h+'mm}</style>'+pages.map((p,i)=>'<section class="album-sheet '+p.kind+'"><div class="album-head"><span>'+esc(project.name)+'</span><span>Лист '+(i+1)+' / '+pages.length+'</span></div><h2>'+esc(p.title)+'</h2>'+p.html+'</section>').join('');
+ }
+ return {paper,tables,plan,wall,photos,render};
 }
