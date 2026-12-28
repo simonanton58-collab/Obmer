@@ -86,6 +86,12 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
  #print small{font-size:8pt;line-height:1.3}
  #print svg,#print img{display:block;max-width:100%;margin:0 auto;break-inside:avoid}
  #print .print-plan,#print .album-wall-svg,#print .album-photo-svg{max-height:none;object-fit:contain}
+ #print .album-wall-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5mm;align-items:start}
+ #print .album-wall-card{margin:0;min-width:0;break-inside:avoid;text-align:center;border-bottom:.2mm solid #c7cdd3;padding-bottom:1mm}
+ #print .album-wall-card figcaption{font-size:10pt;font-weight:600;margin:0 0 2mm;text-align:left;overflow-wrap:anywhere}
+ #print .album-wall-card p,#print .album-wall-finish{font-size:8pt;text-align:left;margin:1mm 0 0}
+ #print .album-wall-photo{display:grid;grid-template-columns:minmax(0,1fr);gap:5mm;align-items:start}
+ #print .album-wall-photo.album-wall-photo-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
  #print .album-photo-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:5mm;align-items:start}
  #print .album-photo-grid.album-photo-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
  #print .album-photo{margin:0;min-width:0;text-align:center;break-inside:avoid}

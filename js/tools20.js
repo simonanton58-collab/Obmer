@@ -130,6 +130,17 @@ function elevationDrawing(i,inner=false,side=1,edit=false){
  return '<svg viewBox="'+(-f*4)+' '+(-f*2)+' '+(L+f*8)+' '+(bottom+f*3)+'" width="100%" style="max-height:55vh">'+finishRects21(i,inner,side,d,H)+'<g fill="none" stroke="currentColor" stroke-width="'+f/9+'"><path d="'+outline+'"/>'+lines+'</g>'+text+'</svg>'+table;
 }
 function elevationEntries(){return walls().map((w,i)=>({i,inner:false,side:1,name:wallTitle(i)})).concat(s.x.flatMap((w,i)=>w.kind==='column'?[]:[{i,inner:true,side:1,name:wallTitle(i,true,1)},{i,inner:true,side:-1,name:wallTitle(i,true,-1)}]))}
+/* Exclude narrow U-turn end caps from printed elevations, not from the
+   actual plan, area calculations, photos or the wall editor. */
+function isPdfWallEnd(e){
+ if(e.inner){const w=s.x[e.i];return !!w&&(w.kind==='end'||len(w.a,w.b)<=Math.max(1,w.t||0)+1)}
+ const list=walls(),w=list[e.i];if(!w||!s.closed)return false;
+ const a=list[(e.i+list.length-1)%list.length],b=list[(e.i+1)%list.length],L=Math.hypot(w[1][0]-w[0][0],w[1][1]-w[0][1]),A=Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1]),B=Math.hypot(b[1][0]-b[0][0],b[1][1]-b[0][1]);
+ if(!L||!A||!B||Math.min(A,B)<=L)return false;
+ const av=[(a[1][0]-a[0][0])/A,(a[1][1]-a[0][1])/A],bv=[(b[1][0]-b[0][0])/B,(b[1][1]-b[0][1])/B],u=[(w[1][0]-w[0][0])/L,(w[1][1]-w[0][1])/L],limit=Math.max(350,1.25*Math.max(s.tw[e.i]??s.t,s.tw[a[2]]??s.t,s.tw[b[2]]??s.t));
+ return L<=limit&&av[0]*bv[0]+av[1]*bv[1]<-.96&&Math.abs(u[0]*av[0]+u[1]*av[1])<.2;
+}
+function pdfElevationEntries(){return elevationEntries().filter(e=>!isPdfWallEnd(e))}
 function openWallElevation(i,inner=false,side=1){const d=elevationData(i,inner,side);if(!d)return elevationsDialog();show('<b>'+wallTitle(i,inner,side)+'</b>'+elevationDrawing(i,inner,side,true)+elevationControls21(i,inner,side,d)+wallPhotoPanel(i,inner,side)+'<button id="evback">Назад</button>');bindElevation21(i,inner,side);bindWallPhotos(i,inner,side);$('evback').onclick=elevationsDialog}
 function elevationsDialog(){const entries=elevationEntries();show('<b>Развёртки стен</b>'+entries.map((e,i)=>'<button data-elev="'+i+'">'+e.name+'</button>').join(''));dlg.querySelectorAll('[data-elev]').forEach(b=>b.onclick=()=>{const e=entries[+b.dataset.elev];openWallElevation(e.i,e.inner,e.side)})}
 /* Split wall rectangles at room/ceiling transitions. Use both long faces:

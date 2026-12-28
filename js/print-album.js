@@ -41,7 +41,7 @@ function albumTextHeight(html,w,mm=4.2){
 }
 function albumRowHeight(row,w,cols){
  const cells=[...row.matchAll(/<t[dh]\b([^>]*)>([\s\S]*?)<\/t[dh]>/gi)];
- return Math.max(6.5,...cells.map(c=>albumTextHeight(c[2],w*(Number(c[1].match(/colspan="(\d+)"/)?.[1])||1)/cols-4,4)+2));
+ return Math.max(6.7,...cells.map(c=>albumTextHeight(c[2],w*(Number(c[1].match(/colspan="(\d+)"/)?.[1])||1)/cols-4,4)+.7));
 }
 function albumTableData(html){
  const table=html.match(/<table\b[^>]*>([\s\S]*?)<\/table>/i);if(!table)return null;
@@ -59,7 +59,7 @@ function albumSvg(svg,maxW,maxH,cls){
  return {...size,html};
 }
 function albumComposer(project,options){
- const paper=albumPaper(options),pages=[];let page=null;
+ const paper=albumPaper(options),pages=[];let page=null,pendingWalls=[];
  const start=(title,kind='album-page')=>{page={title,kind,html:'',remaining:paper.bodyH};pages.push(page);return page};
  const continuation=(title,kind='album-page')=>start(title+' · продолжение',kind);
  const put=(html,height)=>{page.html+=html;page.remaining-=height};
@@ -83,19 +83,51 @@ function albumComposer(project,options){
   }while(rows.length)
  }
  function tables(title,items,intro='',kind='album-page'){
-  start(title,kind);if(intro)put(intro,albumTextHeight(intro,paper.w)+8);for(const t of items)table(t[0],t[1],title,kind);
+  flushWalls();start(title,kind);if(intro)put(intro,albumTextHeight(intro,paper.w)+8);for(const t of items)table(t[0],t[1],title,kind);
  }
- function plan(title,svg){start(title,'album-plan-sheet');put(svg,paper.bodyH)}
- function wall(title,markup,finishes){
-  start(title,'album-elevation');const end=markup.indexOf('</svg>');
-  if(end<0){put(markup,albumTextHeight(markup,paper.w));return}
-  const rest=markup.slice(end+6),data=albumTableData(rest),finishData=albumTableData(finishes);
-  const estimated=[data,finishData].filter(Boolean).reduce((sum,d)=>sum+albumRowHeight(d.header,paper.w,d.cols)+d.rows.reduce((t,r)=>t+albumRowHeight(r,paper.w,d.cols),0)+10,0);
-  const maxH=Math.min(paper.bodyH*.76,Math.max(paper.bodyH*.47,paper.bodyH-estimated-4));
-  const drawing=albumSvg(markup.slice(0,end+6),paper.w,maxH,'album-wall-svg');put(drawing.html,drawing.h+3);
-  if(rest)table('Размеры и элементы',rest,title,'album-elevation');if(finishes)table('Отделка поверхности',finishes,title,'album-elevation');
+ function plan(title,svg){flushWalls();start(title,'album-plan-sheet');put(svg,paper.bodyH)}
+ function finishNote(finishes){
+  const d=albumTableData(finishes);if(!d)return '';
+  return d.rows.map(r=>[...r.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(c=>albumPlain(c[1]).trim()).join(' — ')+' м²').join(' · ');
+ }
+ function wallCard(item,w,h){
+  const note=item.note,captionH=albumTextHeight(esc(item.title),w)+3,noteH=note?albumTextHeight(esc(note),w)+2:0,sz=albumSvg(item.svg,w,Math.max(10,h-captionH-noteH),'album-wall-svg');
+  return '<figure class="album-wall-card"><figcaption>'+esc(item.title)+'</figcaption>'+sz.html+(note?'<p>'+esc(note)+'</p>':'')+'</figure>';
+ }
+ function flushWalls(){
+  if(!pendingWalls.length)return;
+  const groupTitle=pendingWalls[0].groupTitle,group=pendingWalls;pendingWalls=[];
+  const landscape=paper.W>paper.H,cols=2,rows=2,gap=5,W=(paper.w-gap)/cols,H=(paper.bodyH-gap)/rows;
+  for(let n=0;n<group.length;){
+   const batch=group.slice(n,n+4),cards=batch.map(item=>wallCard(item,W,H));start(groupTitle,'album-elevation');put('<div class="album-wall-grid">'+cards.join('')+'</div>',paper.bodyH);n+=batch.length;
+  }
+ }
+ function wall(title,markup,finishes,groupTitle=title,attached=[],planName='',complex=false){
+  const end=markup.indexOf('</svg>');if(end<0)return;
+  const item={title,svg:markup.slice(0,end+6),note:finishNote(finishes),groupTitle};
+  // Engineering/opening schedules are already printed once per plan.
+  // A wall's vector drawing keeps the dimensions, while the finish note
+  // retains the material quantities specific to this face.
+  if(!attached.length&&!complex&&item.note.length<100){
+   if(pendingWalls.length&&pendingWalls[0].groupTitle!==groupTitle)flushWalls();
+   pendingWalls.push(item);if(pendingWalls.length===4)flushWalls();return;
+  }
+  flushWalls();
+  const landscape=paper.W>paper.H,gap=5,first=attached[0],W=landscape?(paper.w-gap)/2:paper.w,H=landscape?paper.bodyH-4:(paper.bodyH-gap)/2-2;
+  if(first){
+   const noteH=albumTextHeight(esc(first.f.note||''),W)+8,image=albumFit(first.f.W,first.f.H,W,H-noteH);
+   if(Math.min(image.w,image.h)>=58){
+    start(title,'album-elevation');
+    const card=wallCard(item,W,H),photo='<figure class="album-photo"><figcaption>'+esc(title)+' · Фото '+(first.i+1)+'</figcaption>'+albumSvg(photoSvg(first.f),W,H-noteH,'album-photo-svg').html+(first.f.note?'<p>'+esc(first.f.note)+'</p>':'')+'</figure>';
+    put('<div class="album-wall-photo '+(landscape?'album-wall-photo-cols':'')+'">'+card+photo+'</div>',paper.bodyH);
+    if(attached.length>1)photos(title,attached.slice(1),planName);return;
+   }
+  }
+  start(title,'album-elevation');const drawing=albumSvg(item.svg,paper.w,paper.bodyH-(item.note?albumTextHeight(esc(item.note),paper.w)+6:3),'album-wall-svg');put(drawing.html+(item.note?'<p class="album-wall-finish">'+esc(item.note)+'</p>':''),drawing.h+5);
+  if(attached.length)photos(title,attached,planName,true);
  }
  function photos(title,rows,planName='',afterWall=false){
+  flushWalls();
   // Photos may use remaining space on the preceding wall sheet. Never
   // shrink a marked-up image just to squeeze it into a small empty strip.
   const landscape=paper.W>paper.H,space=paper.bodyH-5,gap=5;
@@ -118,7 +150,7 @@ function albumComposer(project,options){
   }
  }
  function render(){
-  const format=options.paper==='A3'?'A3':'A4',orientation=options.orientation==='portrait'?'portrait':'landscape';
+  flushWalls();const format=options.paper==='A3'?'A3':'A4',orientation=options.orientation==='portrait'?'portrait':'landscape';
   return '<style>@page{size:'+format+' '+orientation+';margin:'+paper.margin+'mm}#print{--album-width:'+paper.w+'mm;--album-height:'+paper.h+'mm}</style>'+pages.map((p,i)=>'<section class="album-sheet '+p.kind+'"><div class="album-head"><span>'+esc(project.name)+'</span><span>Лист '+(i+1)+' / '+pages.length+'</span></div><h2>'+esc(p.title)+'</h2>'+p.html+'</section>').join('');
  }
  return {paper,tables,plan,wall,photos,render};

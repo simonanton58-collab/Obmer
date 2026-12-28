@@ -533,17 +533,20 @@ if(P()!==project)return alert('Проект изменился. Добавьте
 function report(options={}){
  dlg.close();options={paper:'A4',orientation:'landscape',scale:0,elev:true,engineering:true,furniture:true,photos:true,...options};const original=s,j0=db.j,x0=xs;
  const project=P(),allRooms=project.rooms.flatMap(r=>roomModel(r.s).rooms),album=albumComposer(project,options);
- album.tables('OBMER · Обмерный альбом',[['Ведомость отделки объекта',finishTable(allRooms)],['Ведомость объёмов работ',workTable21(project.rooms.map(r=>r.s))]],'<div class="album-project"><b>'+esc(project.name)+'</b><p>Планов: '+project.rooms.length+' · помещений: '+allRooms.length+' · '+esc(new Date().toLocaleDateString('ru-RU'))+'</p>'+(project.notes?'<p class="album-note">'+esc(project.notes)+'</p>':'')+'</div>','album-cover');
+ const printedPhotos=new Set(),projectInfo='<div class="album-project"><b>'+esc(project.name)+'</b><p>Планов: '+project.rooms.length+' · помещений: '+allRooms.length+' · '+esc(new Date().toLocaleDateString('ru-RU'))+'</p>'+(project.notes?'<p class="album-note">'+esc(project.notes)+'</p>':'')+'</div>';
+ if(project.rooms.length>1)album.tables('OBMER · Обмерный альбом',[['Ведомость отделки объекта',finishTable(allRooms)],['Ведомость объёмов работ',workTable21(project.rooms.map(r=>r.s))]],projectInfo,'album-cover');
+
  try{project.rooms.forEach((r,j)=>{s=r.s;db.j=j;xs=-1;const m=roomModel(s),v=stats(s),saved=s.layers;s.layers={};try{
- album.plan(r.name+' · План',planPrintSvg(options));
- const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Отделка',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
- album.tables(r.name+' · Ведомости',tables,v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':'');
- if(options.elev||options.photos)for(const e of elevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;
- album.wall(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),wallFinishTable21(e.i,e.inner,e.side,undefined,false));
- if(attached.length)album.photos(e.name,attached,r.name,true);
+ album.plan((project.rooms.length===1?'OBMER · Обмерный альбом · ':'')+r.name+' · План',planPrintSvg(options));
+ const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Ведомость отделки',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
+ album.tables(r.name+' · Ведомости',tables,(project.rooms.length===1?projectInfo:'')+(v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':''));
+ if(options.elev||options.photos)for(const e of pdfElevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;
+ const d=elevationData(e.i,e.inner,e.side),complex=d.sv.length>6||d.opens.length>2||d.segments.length>3;for(const {i} of attached)printedPhotos.add(i);
+ album.wall(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),wallFinishTable21(e.i,e.inner,e.side,undefined,false),r.name+' · Развёртки стен',attached,r.name,complex);
  }
+
  }finally{s.layers=saved}});
- if(options.photos){const unlinked=(project.photos||[]).map((f,i)=>({f,i})).filter(({f})=>!resolvePhotoWall(f));if(unlinked.length)album.photos('Без привязки к стене',unlinked)}
+ if(options.photos){const unlinked=(project.photos||[]).map((f,i)=>({f,i})).filter(({i})=>!printedPhotos.has(i));if(unlinked.length)album.photos('Прочие фотографии',unlinked)}
  }finally{s=original;db.j=j0;xs=x0}
  $('print').innerHTML=album.render();setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
