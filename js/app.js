@@ -7,7 +7,7 @@ for(let x=((ox%st)+st)%st;x<W;x+=st){g.moveTo(x,0);g.lineTo(x,H)}
 for(let y=((oy%st)+st)%st;y<H;y+=st){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
 g.font='14px system-ui';g.textAlign='center';
 updateAutoDimOffsets();
-const fc=faces(),outline=union(solids());g.strokeStyle=css('--ink');g.lineWidth=1.5;
+const zone=roomModel(s);paintRoomFills(zone.rooms);const fc=faces(),outline=union(solids());g.strokeStyle=css('--ink');g.lineWidth=1.5;
 for(const w of fc){if(!w.t)continue;g.beginPath();[w.a,w.b,w.o1,w.o0].forEach(p=>g.lineTo(...scr(p)));g.closePath();g.globalAlpha=.15;g.fillStyle=css('--ink');g.fill();g.globalAlpha=1}
 for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.m[i]?'--ok':'--ink');
 g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?5:(s.m[i]||!fc[i]?.t?2:1);g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
@@ -47,9 +47,8 @@ g.font='14px system-ui';
 for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
 g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);
 if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
-let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
-const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
-if(info){const pl=plinth(s);info+=` · плинтус ${pl.toFixed(2)} м`}$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
+const total=zone.total;let info='';if(s.closed){info=zone.error?'Расчёт помещений: '+zone.error:zone.rooms.length+' пом. · пол '+total.area.toFixed(2)+' м² · периметр '+total.perimeter.toFixed(2)+' м · стены '+total.walls.toFixed(2)+' м² · плинтус '+total.plinth.toFixed(2)+' м'}
+$('info').textContent=info;$('zonebar').hidden=!s.closed;$('zones').textContent='Помещения ('+zone.rooms.length+')';$('zonecolor').textContent='Зоны на плане: '+(zoneColors?'вкл':'выкл');$('zonecolor').setAttribute?.('aria-pressed',String(zoneColors));if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
 // Paint connected walls as a single silhouette. No overlapping translucent rectangles
 // or selection outlines cutting across a joined corner.
 g.beginPath();
@@ -70,13 +69,13 @@ s.x.forEach((w,i)=>{
 });
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of outline){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
 drawFurniture(segs);
-placeLabels();drawOpening();
+placeLabels();drawOpening();paintRoomLabels(zone.rooms,boxes);
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
 s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Нажмите на размер, чтобы изменить расстояние. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
-drawDraftUI(msg);save()}
+drawDraftUI(msg);refreshRoomAnchors(zone);save()}
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
 if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
@@ -93,6 +92,8 @@ if(xm){
  xm=null;return pick(s.x.length-1)
 }
 draftMarker=null;
+const chosen=roomLabelHits.find(b=>t[0]>=b.x&&t[0]<=b.x+b.w&&t[1]>=b.y&&t[1]<=b.y+b.h);
+if(chosen)return roomEditor(chosen.index);
 const hit=s.x.findIndex(w=>near(w.a,w.b,t).d<18);if(hit>=0)return pick(hit);xs=-1;
 dsel=-1;
 if(!s.closed&&s.p.length>2&&Math.hypot(...scr(s.p[0]).map((v,i)=>v-t[i]))<26){snapshot();
@@ -272,27 +273,50 @@ navigator.storage?.persist?.().catch(()=>{})}
 catch(e){store=null;let moved=!!idb;try{moved=moved||!!localStorage.getItem('obmer-idb')}catch(x){}
 if(moved||invalidLocal)alert('Не удалось открыть сохранённые проекты. Изменения сейчас не сохраняются. Закройте приложение и откройте снова.');else store='ls'}
 document.body.inert=false}
-// Skirting length in metres: every wall face that touches the floor, minus doorways.
-function plinth(r){const p=r.p,n=p.length;if(!r.closed||n<3)return null;
-const sg=p.reduce((t,a,i)=>{const b=p[(i+1)%n];return t+a[0]*b[1]-b[0]*a[1]},0)<0?-1:1,X=r.x||[];
-const frame=p.map((a,i)=>{const b=p[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=(b[1]-a[1])/l*sg*400,y=-(b[0]-a[0])/l*sg*400;return[a,b,[b[0]+x,b[1]+y],[a[0]+x,a[1]+y]]});
-const off=(q,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return{t:((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l,d:Math.abs((q[0]-a[0])*dy-(q[1]-a[1])*dx)/l,l}};
-const inRoom=m=>p.some((a,i)=>{const o=off(m,a,p[(i+1)%n]);return o.d<2&&o.t>-2&&o.t<o.l+2})||p.reduce((c,a,i)=>{const b=p[(i+1)%n];return(a[1]>m[1])!=(b[1]>m[1])&&m[0]<a[0]+(m[1]-a[1])/(b[1]-a[1])*(b[0]-a[0])?!c:c},false);
-const faces_=union(frame.concat(X.map(rect),junctionFills(X))).filter(([a,b])=>inRoom([(a[0]+b[0])/2,(a[1]+b[1])/2]));
-const isDoor=o=>o.t=='d'||o.sill===0,holes=[];
-for(const o of(r.o||[]).filter(isDoor)){const a=p[o.w],b=p[(o.w+1)%n];if(a&&b)holes.push([at(a,b,o.off),at(a,b,o.off+o.wd)])}
-for(const w of X)for(const d of doors(w)){const q=gap(w,d);holes.push([q[0],q[1]],[q[3],q[2]])}
-let total=0;for(const[a,b]of faces_){const l=Math.hypot(b[0]-a[0],b[1]-a[1]);total+=l;
-for(const[c,d]of holes){const u=off(c,a,b),v=off(d,a,b);if(u.d<3&&v.d<3)total-=Math.max(0,Math.min(l,Math.max(u.t,v.t))-Math.max(0,Math.min(u.t,v.t)))}}
-return total/1000}
+// The room geometry is independent of the view; cache only topology (door
+// openings are virtual closures). Names and quantities are evaluated live.
+const zoneCache=new WeakMap();let zoneColors=true,roomLabelHits=[];
+function roomModel(plan){
+ const signature=JSON.stringify([plan.closed,plan.p,plan.o,(plan.x||[]).map(w=>[w.a,w.b,w.t,w.o])]);
+ let entry=zoneCache.get(plan);if(!entry||entry.signature!==signature){entry={signature,geometry:plan.closed&&!OBMERCore.validPlanGeometry(plan)?{rooms:[],error:'Проверьте геометрию контура и проёмов'}:OBMERRooms.detect(plan)};zoneCache.set(plan,entry)}
+ const rooms=OBMERRooms.decorate(entry.geometry,plan);return {rooms,error:entry.geometry.error,total:OBMERRooms.totals(rooms)};
+}
+function plinth(plan){const model=roomModel(plan);return model.error?null:model.total.plinth}
+function refreshRoomAnchors(model){
+ if(model.error||F.size||drag||!Array.isArray(s.roomData))return;
+ for(const r of model.rooms){const m=r.meta;if(m&&m.regionCount===model.rooms.length){
+  // Update anchors only after a normal completed edit, and never write
+  // anchors during transient room splits/merges or active pointer movement.
+  m.seed=r.seed.slice();m.samples=r.samples.map(p=>p.slice());
+ }}
+}
+function paintRoomFills(rooms){if(!zoneColors)return;g.save();g.globalAlpha=.13;
+ for(const r of rooms){g.fillStyle=r.color;g.beginPath();for(const ring of [r.outer,...r.holes]){g.moveTo(...scr(ring[0]));for(const p of ring.slice(1))g.lineTo(...scr(p));g.closePath()}g.fill('evenodd')}
+ g.restore();
+}
+function paintRoomLabels(rooms,dimensionBoxes){
+ roomLabelHits=[];if(!zoneColors)return;g.save();g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';
+ const hits=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+ for(const r of rooms){
+  const maxWidth=Math.min(160,r.clearance*z*1.65);if(maxWidth<32||r.clearance*z<17)continue;
+  const [x,y]=scr(r.seed),value=r.area.toFixed(2)+' м²';let name=r.name;
+  while(name.length>2&&g.measureText(name).width>maxWidth-10)name=name.slice(0,-2)+'…';
+  let width=Math.max(g.measureText(name).width,g.measureText(value).width)+10,height=32;
+  if(width>maxWidth)continue;
+  const b=[x-width/2,y-height/2,x+width/2,y+height/2];
+  if(b[0]<0||b[1]<0||b[2]>c.clientWidth||b[3]>c.clientHeight||dimensionBoxes.some(q=>hits(b,q)))continue;
+  g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--panel');g.globalAlpha=.92;g.fillRect(b[0],b[1],width,height);g.globalAlpha=1;
+  g.strokeStyle=r.color;g.lineWidth=1;g.strokeRect(b[0],b[1],width,height);g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink');g.fillText(name,x,y-7);g.fillText(value,x,y+7);
+  dimensionBoxes.push(b);roomLabelHits.push({x:b[0],y:b[1],w:width,h:height,index:r.index});
+ }
+ g.restore();
+}
 function planks(){const L=+$('plen').value,res=+$('pres').value;if(!(L>=500&&res>=0))return;db.plank=L;db.res=res;save();
-const total=P().rooms.reduce((t,r)=>t+(plinth(r.s)||0),0);$('pout').textContent=`Плинтус ${total.toFixed(2)} м, с запасом ${(total*(1+res/100)).toFixed(2)} м: планок ${Math.ceil(total*(1+res/100)*1000/L-1e-9)} шт.`}
+const total=P().rooms.reduce((t,r)=>t+(plinth(r.s)||0),0),partial=P().rooms.some(r=>roomModel(r.s).error);$('pout').textContent=(partial?'По распознанным планам: ':'')+`Плинтус ${total.toFixed(2)} м, с запасом ${(total*(1+res/100)).toFixed(2)} м: планок ${Math.ceil(total*(1+res/100)*1000/L-1e-9)} шт.`}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
 function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
-function stats(r){const p=r.p,n=p.length;if(!r.closed)return null;
-const A=Math.abs(p.reduce((t,a,i)=>{const b=p[(i+1)%n];return t+a[0]*b[1]-b[0]*a[1]},0))/2e6-(r.x||[]).reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6,L=p.reduce((t,a,i)=>t+len(a,p[(i+1)%n]),0)/1000,V=(r.o||[]).reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
-return[A,L,L*(r.h||2700)/1000-V]}
+function stats(r){const model=roomModel(r);return model.error?null:[model.total.area,model.total.perimeter,model.total.walls]}
 const dlg=$('dlg'),show=html=>{$('body').innerHTML=html;if(!dlg.open)dlg.showModal()};
 // Bluetooth rangefinder bridge. It discovers GATT services and exposes raw notifications;
 // proprietary payload decoding is deliberately kept separate until a device protocol is verified.
@@ -349,8 +373,35 @@ $('bt').onclick=bleDialog;
 function projects(){show('<b>Объекты</b>'+db.list.map((o,i)=>`<button data-o="${i}">${i==db.i?'✓ ':''}${esc(o.name)}</button>`).join('')+
 `<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
 $('notes').oninput=()=>{P().notes=$('notes').value;save()}}
-function summary(){const t=[0,0,0];const rows=P().rooms.map(r=>{const v=stats(r.s);if(v)v.forEach((x,k)=>t[k]+=x);return`<tr><td>${esc(r.name)}</td>${v?v.map(x=>`<td>${x.toFixed(2)}</td>`).join(''):'<td colspan="4">контур не замкнут</td>'}${v?`<td>${plinth(r.s).toFixed(2)}</td>`:''}</tr>`}).join('');
-show(`<b>Сводка: ${esc(P().name)}</b><table><tr><th>План</th><th>Пол, м²</th><th>Периметр, м</th><th>Стены, м²</th><th>Плинтус, м</th></tr>${rows}<tr><th>Итого</th>${t.map(x=>`<th>${x.toFixed(2)}</th>`).join('')}<th>${P().rooms.reduce((a,r)=>a+(plinth(r.s)||0),0).toFixed(2)}</th></tr></table><div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="${db.plank||2500}" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="${db.res??5}" style="width:100%"></label></div><div id="pout"></div><button id="pdf">PDF-отчёт</button>`);$('pdf').onclick=report;$('plen').onchange=$('pres').onchange=planks;planks()}
+const zoneColorNames=['Синий','Зелёный','Лиловый','Янтарный','Розовый','Бирюзовый','Оливковый','Фиолетовый'];
+const roomNumbers=r=>[r.area,r.perimeter,r.volume,r.walls,r.plinth];
+function roomTable(model){
+ if(model.error)return '<p>'+esc(model.error)+'</p>';
+ const head='<tr><th>Помещение</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>';
+ const rows=model.rooms.map(r=>'<tr><td>'+esc(r.name)+'<br><small>H '+r.height+' мм</small></td>'+roomNumbers(r).map(v=>'<td>'+v.toFixed(2)+'</td>').join('')+'</tr>').join('');
+ return '<div class="zone-table"><table>'+head+rows+'<tr><th>Итого</th>'+roomNumbers(model.total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>';
+}
+function roomList(){
+ const m=roomModel(s);show('<b>Помещения — '+esc(P().rooms[db.j].name)+'</b>'+(m.error?'<p>'+esc(m.error)+'</p>':m.rooms.length?'<div class="zone-list">'+m.rooms.map(r=>'<div class="zone-item"><div><b><span class="zone-dot" style="background:'+r.color+'"></span>'+esc(r.name)+'</b><br><small>'+r.area.toFixed(2)+' м² · H '+r.height+' мм · '+r.volume.toFixed(2)+' м³</small></div><button data-zone="'+r.index+'">Изменить</button></div>').join('')+'</div>'+roomTable(m):'<p>Свободных помещений нет.</p>'));
+ dlg.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>roomEditor(Number(b.dataset.zone)));
+}
+function roomEditor(index){
+ const r=roomModel(s).rooms[index];if(!r)return roomList();
+ show('<b>Свойства помещения</b><label class="zone-field">Название<input id="zname" maxlength="80" value="'+esc(r.name)+'"></label><label class="zone-field">Высота потолка, мм (пусто — общая высота '+s.h+')<input id="zheight" type="number" inputmode="numeric" min="100" max="20000" placeholder="'+s.h+'" value="'+(r.meta?.h??'')+'"></label><label class="zone-field">Цвет<select id="zcolor">'+OBMERRooms.palette.map((color,i)=>'<option value="'+color+'"'+(color===r.color?' selected':'')+'>'+zoneColorNames[i]+'</option>').join('')+'</select></label>'+roomTable({rooms:[r],total:r,error:null})+'<div class="row"><button id="zback">Назад</button><button id="zsave">Сохранить</button></div>');
+ $('zback').onclick=roomList;$('zsave').onclick=()=>{
+  const text=$('zheight').value.trim(),h=text===''?null:Number(text),name=$('zname').value.trim().slice(0,80),color=$('zcolor').value;
+  if(h!==null&&(!Number.isFinite(h)||h<100||h>20000))return alert('Введите высоту от 100 до 20000 мм.');
+  const result=roomModel(s),current=result.rooms[index];if(!current)return roomList();
+  snapshot();const data=Array.isArray(s.roomData)?s.roomData.slice():[],i=data.indexOf(current.meta),meta={name:name||'Помещение '+(index+1),h,color:OBMERRooms.palette.includes(color)?color:current.color,seed:current.seed.slice(),samples:current.samples.map(p=>p.slice()),regionCount:result.rooms.length};
+  if(i>=0)data[i]=meta;else data.push(meta);s.roomData=data;draw('Свойства помещения сохранены.');roomList();
+ };
+}
+$('zones').onclick=roomList;$('zonecolor').onclick=()=>{zoneColors=!zoneColors;draw()};
+function summary(){
+ const models=P().rooms.map(r=>({name:r.name,model:roomModel(r.s)})),total=OBMERRooms.totals(models.flatMap(r=>r.model.rooms)),incomplete=models.some(r=>r.model.error);
+ show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="5">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="'+(db.plank||2500)+'" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="'+(db.res??5)+'" style="width:100%"></label></div><div id="pout"></div><button id="pdf">PDF-отчёт</button>');
+ $('pdf').onclick=report;$('plen').onchange=$('pres').onchange=planks;planks()
+}
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
 $('rooms').onchange=()=>go(db.i,+$('rooms').value);
 $('room').onclick=()=>{const n=prompt('Название нового плана (комнаты)','План '+(P().rooms.length+1));if(!n)return;P().rooms.push({name:n,s:empty()});go(db.i,P().rooms.length-1)};
@@ -386,7 +437,7 @@ $('pback').onclick=photos;$('pundo').onclick=()=>{f.lines.pop();save();photo(k)}
 $('pfile').onchange=async()=>{const file=$('pfile').files[0];$('pfile').value='';if(!file)return;const im=await createImageBitmap(file),k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
 (P().photos=P().photos||[]).push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[]});save();photos()};
 function report(){dlg.close();const j0=db.j,root=document.documentElement,theme=root.dataset.theme;root.dataset.theme='light';let html=`<h2>${esc(P().name)}</h2>`;
-P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², периметр ${v[1].toFixed(2)} м, стены ${v[2].toFixed(2)} м², плинтус ${plinth(s).toFixed(2)} м</p>`:'')+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
+P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², периметр ${v[1].toFixed(2)} м, стены ${v[2].toFixed(2)} м², плинтус ${plinth(s).toFixed(2)} м</p>`:'')+roomTable(roomModel(s))+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
 html+=(P().photos||[]).map(photoSvg).join('')+`<p style="white-space:pre-wrap">${esc(P().notes)}</p>`;
 if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
