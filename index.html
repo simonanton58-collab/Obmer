@@ -38,7 +38,6 @@ button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div id="info"></div><div id="hint" role="status"></div>
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
-<div class="row" id="owedit" hidden><input id="owidth" type="number" inputmode="numeric" placeholder="Ширина окна, мм"><input id="oheight" type="number" inputmode="numeric" placeholder="Высота, мм"><input id="osill" type="number" inputmode="numeric" placeholder="Подоконник, мм"><input id="ooffset" type="number" inputmode="numeric" placeholder="Отступ, мм"><button id="oapply">Применить</button><button id="odel">Удалить</button></div>
 <div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
 <div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
 <div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button></div></div>
@@ -47,7 +46,7 @@ button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 </footer>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
-let s={p:[],closed:false,m:[]},hist=[],sel=-1,dsel=-1,dm=null,menu=false,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false,osel=-1;
+let s={p:[],closed:false,m:[]},hist=[],sel=-1,dsel=-1,dm=null,menu=false,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false;
 try{const v=JSON.parse(localStorage.getItem('obmer'));if(v&&v.p)s=v}catch(e){}
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
@@ -232,12 +231,11 @@ for(const d of innerSegmentDims())paintDim(d,d.kind==='gap'?css('--ok'):css('--a
 for(const d of openingDims())paintDim(d,css('--muted'),1.1);
 g.font='14px system-ui';
 for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
-if(osel>=0&&s.o[osel]){const h=windowScreen(s.o[osel]);if(h){g.fillStyle=css('--accent');for(const p of h){g.beginPath();g.arc(p[0],p[1],7,0,Math.PI*2);g.fill();g.strokeStyle=css('--panel');g.lineWidth=2;g.stroke()}}}
 g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);
 if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
 let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
 const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
-$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;showWindowEditor();
+$('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
 s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}{const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])||1,o=w.t/2+13/z,spots=SPOTS.flatMap(t=>[1,-1].map(side=>{const m=along(w.a,w.b,t);return[m[0]+(w.b[1]-w.a[1])/L*o*side,m[1]-(w.b[0]-w.a[0])/L*o*side]}));dimLabel(len(w.a,w.b),spots,col,Math.atan2(w.b[1]-w.a[1],w.b[0]-w.a[0]),L*z)}
 for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
@@ -249,10 +247,6 @@ s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(..
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Перетаскивайте подписи размеров, чтобы разнести их. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
 save()}
-function windowScreen(o){const w=walls()[o.w];if(!w)return null;return[ scr(at(w[0],w[1],o.off)),scr(at(w[0],w[1],o.off+o.wd)) ]}
-function showWindowEditor(){const o=s.o[osel];$('owedit').hidden=!(o&&o.t=='w');if(!o||o.t!='w')return;$('owidth').value=o.wd;$('oheight').value=OH(o);$('osill').value=OS(o);$('ooffset').value=o.off}
-$('oapply').onclick=()=>{const o=s.o[osel];if(!o)return;const w=walls()[o.w];if(!w)return;const L=len(w[0],w[1]),n={...o,wd:+$('owidth').value,ht:+$('oheight').value,sill:+$('osill').value,off:+$('ooffset').value};if(!(n.wd>0&&n.ht>0&&n.off>=0&&n.sill>=0&&n.off+n.wd<=L&&n.sill+n.ht<=s.h)){return draw('Проверьте размеры окна: оно должно помещаться в стене и по высоте.')}snapshot();s.o[osel]=n;showWindowEditor();draw('Размеры окна обновлены.')};
-$('odel').onclick=()=>{if(osel<0)return;snapshot();s.o.splice(osel,1);osel=-1;showWindowEditor();draw()};
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
 if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
@@ -532,22 +526,7 @@ F3.forEach((w,i)=>{if(!w.t&&!s.o.some(o=>o.w==i))add([w.a,w.b,w.b,w.a],0,H,'wall
 for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=at(w.a,w.b,o.off+o.wd),q=[p,e,w.sh(e),w.sh(p)],z=OS(o),top=z+OH(o);add(q,0,z,'wall');add(q,top,s.h,'wall');
 if(o.t!='d'){const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];add([m(q[0],q[3]),m(q[1],q[2]),m(q[1],q[2]),m(q[0],q[3])],z,top,'glass')}}
 for(const w of s.x)for(const d of doors(w))add(gap(w,d),2100,s.h,'wall');
-// Furniture is assembled from separate solids so common objects read as furniture, not plain boxes.
-const part=(o,x,y,w,d,z0,z1,kind='furnDetail')=>{const a=o.r*Math.PI/180,co=Math.cos(a),si=Math.sin(a),pts=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]].map(([u,v])=>[o.x+u*co-v*si,o.y+u*si+v*co]);add(pts,z0,z1,kind)};
-for(const o of s.f||[]){const k=o.k,w=o.w,d=o.d,h=o.h;add(fpts(o),0,Math.max(80,h*.12),'furn');
-if(k==='bed'){part(o,0,0,w*.94,d*.9,h*.12,h*.48,'furnTop');part(o,0,-d*.43,w*.98,70,h*.12,Math.min(h,h*.95));part(o,-w*.22,-d*.34,w*.35,d*.12,h*.48,h*.56,'furnTop');part(o,w*.22,-d*.34,w*.35,d*.12,h*.48,h*.56,'furnTop')}
-else if(k==='sofa'){part(o,0,0,w*.82,d*.62,h*.38,h*.68,'furnTop');part(o,0,d*.37,w*.9,100,h*.45,h*.95);part(o,-w*.43,0,100,d*.9,h*.15,h*.82);part(o,w*.43,0,100,d*.9,h*.15,h*.82);for(let j of[-1,1])part(o,j*w*.2,-d*.08,w*.34,d*.38,h*.68,h*.76,'furnTop')}
-else if(k==='table'||k==='chair'){const top=k==='table'?90:70;part(o,0,0,w*.96,d*.94,h-top,h,'furnTop');const leg=Math.max(35,Math.min(65,w*.09));for(const x of[-1,1])for(const y of[-1,1])part(o,x*(w/2-leg/2-20),y*(d/2-leg/2-20),leg,leg,0,h-top,'furnDetail');if(k==='chair')part(o,0,-d*.42,w*.9,55,h*.35,h,'furnTop')}
-else if(k==='kitchen'){part(o,0,0,w,d*.94,h*.88,h,'furnTop');part(o,0,0,w*.98,d*.96,0,h*.88,'furn');part(o,w*.2,0,w*.28,d*.45,h*.89,h*.905,'furnWhite');part(o,-w*.25,0,w*.28,d*.45,h*.89,h*.905,'furnWhite')}
-else if(k==='stove'){part(o,0,0,w,d,h*.88,h,'furnTop');for(const x of[-1,1])for(const y of[-1,1])part(o,x*w*.22,y*d*.22,w*.22,d*.22,h,h+8,'furnDetail')}
-else if(k==='fridge'){part(o,0,0,w*.96,d*.94,0,h,'furnWhite');part(o,0,d*.485,w*.9,22,h*.08,h*.92,'furnDetail')}
-else if(k==='wardrobe'){part(o,0,0,w*.96,d*.94,0,h,'furn');part(o,0,d*.485,w*.92,18,h*.5,h*.52,'furnDetail');part(o,w*.2,d*.5,22,22,h*.48,h*.62,'furnTop')}
-else if(k==='bath'){part(o,0,0,w*.94,d*.92,80,h,'furnWhite');part(o,0,0,w*.78,d*.75,h-80,h+5,'furnGlass')}
-else if(k==='shower'){part(o,0,0,w,d,0,60,'furnWhite');part(o,0,-d*.48,w,25,60,h,'furnGlass');part(o,w*.48,0,25,d,60,h,'furnGlass')}
-else if(k==='wc'){part(o,0,d*.18,w*.82,d*.58,80,h*.55,'furnWhite');part(o,0,-d*.32,w*.75,d*.25,0,h*.78,'furnWhite')}
-else if(k==='sink'){part(o,0,0,w,d*.92,h*.86,h,'furnTop');part(o,0,0,w*.65,d*.55,h*.86,h*.9,'furnGlass')}
-else if(k==='washer'){part(o,0,0,w*.96,d*.94,0,h,'furnWhite');part(o,0,d*.49,w*.72,15,h*.18,h*.82,'furnDetail');part(o,0,d*.505,w*.56,18,h*.22,h*.78,'furnGlass')}
-else{part(o,0,0,w*.94,d*.94,h*.85,h,'furnTop')}}return out}
+for(const o of s.f||[])add(fpts(o),0,o.h,'furn');return out}
 function draw3(){const cv=$('c3'),g3=cv.getContext('2d'),W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;g3.scale(d,d);
 const all=s.p.concat(s.x.flatMap(w=>[w.a,w.b]));if(all.length<2)return;
 const X=all.map(p=>p[0]),Y=all.map(p=>p[1]),cx=(Math.min(...X)+Math.max(...X))/2,cy=(Math.min(...Y)+Math.max(...Y))/2,size=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))+s.h;
@@ -563,8 +542,8 @@ const face=(v,fill,line)=>list.push({v,fill,line,d:v.reduce((t,p)=>t+p.d,0)/v.le
 q.forEach((p,j)=>{if(b.kind=='glass'&&j!=0)return;if((j==1&&i<n-1)||(j==3&&i>0))return;const r=q[(j+1)%4],l=Math.hypot(r[0]-p[0],r[1]-p[1]);if(l<1)return;
 let nv=[(r[1]-p[1])/l*sg,-(r[0]-p[0])/l*sg];let[nx,ny]=rot(nv[0],nv[1]);if(ny<0){if(b.kind!='glass')return;ny=-ny;nx=-nx}
 const c=Math.round(175+50*ny+22*nx),end=j%2==1;
-face([pr(p,b.z0),pr(r,b.z0),pr(r,b.z1),pr(p,b.z1)],b.kind=='glass'||b.kind=='furnGlass'?'rgba(110,180,230,.42)':b.kind=='furnWhite'?'#dce4e8':b.kind=='furnTop'?'#9a7658':b.kind.startsWith('furn')?`rgb(${c-70},${c-40},${c-5})`:`rgb(${c},${c},${c-6})`,end?[[0,3],[1,2],[0,1],[2,3]]:[[0,1],[2,3]])});
-if(b.kind!='glass')face(q.map(p=>pr(p,b.z1)),b.kind.startsWith('furn')?(b.kind=='furnWhite'?'#f0f3f5':b.kind=='furnTop'?'#b18b68':'#8faed0'):'#5d6d7b',[[0,1],[2,3]])}}
+face([pr(p,b.z0),pr(r,b.z0),pr(r,b.z1),pr(p,b.z1)],b.kind=='glass'?'rgba(110,180,230,.45)':b.kind=='furn'?`rgb(${c-70},${c-40},${c-5})`:`rgb(${c},${c},${c-6})`,end?[[0,3],[1,2],[0,1],[2,3]]:[[0,1],[2,3]])});
+if(b.kind!='glass')face(q.map(p=>pr(p,b.z1)),b.kind=='furn'?'#8faed0':'#5d6d7b',[[0,1],[2,3]])}}
 list.sort((a,b)=>a.d-b.d);for(const f of list)poly(f.v,f.fill,f.line)}
 $('d3').onclick=()=>{if(s.p.length<2&&!s.x.length)return draw('Сначала начертите стены.');$('v3').hidden=false;yaw=.6;pitch=.9;zoom3=1;draw3()};
 $('close3').onclick=()=>{$('v3').hidden=true;pts3.clear()};
@@ -604,13 +583,5 @@ c.onpointerdown=e=>{const p=xy(e),o=s.f[fs];if(!F.size&&!fdrag&&o&&!xm&&!dm&&fhi
 c.onpointermove=e=>{if(!fdrag||e.pointerId!=fdrag.id)return move(e);const p=xy(e),dx=p[0]-fdrag.p[0],dy=p[1]-fdrag.p[1];if(!fdrag.moved){if(Math.hypot(dx,dy)<8)return;snapshot();fdrag.moved=true}fdrag.o.x=Math.round((fdrag.x+dx/z)/10)*10;fdrag.o.y=Math.round((fdrag.y+dy/z)/10)*10;draw()};
 c.onpointerup=e=>{if(!fdrag||e.pointerId!=fdrag.id)return up(e);if(fdrag.moved){fsnap(fdrag.o);draw()}fdrag=null};
 c.onpointercancel=e=>{if(fdrag&&e.pointerId==fdrag.id){fdrag=null;return}cancel(e)}}
-// Select and resize exterior windows directly on the plan. Drag either blue handle to resize;
-// drag the opening span to move it along the wall. Numeric editing remains available below.
-{const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;let wd=null;
-const project=(o,p)=>{const w=walls()[o.w];if(!w)return 0;const dx=w[1][0]-w[0][0],dy=w[1][1]-w[0][1],ll=dx*dx+dy*dy||1,x=(p[0]-ox)/z,y=(p[1]-oy)/z;return Math.max(0,Math.min(Math.sqrt(ll),((x-w[0][0])*dx+(y-w[0][1])*dy)/Math.sqrt(ll)))};
-c.onpointerdown=e=>{const p=xy(e);let found=null,best=26;for(let i=s.o.length-1;i>=0;i--){const o=s.o[i];if(o.t!='w')continue;const h=windowScreen(o);if(!h)continue;const d0=Math.hypot(p[0]-h[0][0],p[1]-h[0][1]),d1=Math.hypot(p[0]-h[1][0],p[1]-h[1][1]),w=walls()[o.w],n=near(w[0],w[1],p);if(d0<best){best=d0;found={i,mode:'left'}}if(d1<best){best=d1;found={i,mode:'right'}}if(n.d<14&&n.k*len(w[0],w[1])>=o.off-2&&n.k*len(w[0],w[1])<=o.off+o.wd+2&&10<best){best=10;found={i,mode:'move'}}}
-if(found){e.preventDefault();c.setPointerCapture(e.pointerId);osel=found.i;const o=s.o[osel];wd={id:e.pointerId,mode:found.mode,start:project(o,p),off:o.off,end:o.off+o.wd,saved:false};showWindowEditor();draw('Тяните синий край окна для изменения ширины или середину для перемещения.');return}down(e)};
-c.onpointermove=e=>{if(!wd||e.pointerId!==wd.id)return;const o=s.o[osel];if(!o)return;const w=walls()[o.w];if(!w)return;const p=project(o,xy(e)),L=len(w[0],w[1]);if(!wd.saved){snapshot();wd.saved=true}if(wd.mode==='left'){const end=wd.end;o.off=Math.max(0,Math.min(end-100,Math.round(p)));o.wd=end-o.off}else if(wd.mode==='right'){o.wd=Math.max(100,Math.min(L-o.off,Math.round(p)-o.off))}else{o.off=Math.max(0,Math.min(L-o.wd,Math.round(p-(wd.start-wd.off))))}showWindowEditor();draw()};
-c.onpointerup=e=>{if(!wd||e.pointerId!==wd.id)return;wd=null;showWindowEditor();draw('Окно изменено. Можно продолжить перетаскивание или задать точные размеры.');};c.onpointercancel=e=>{if(wd&&e.pointerId===wd.id){wd=null;return}cancel(e)}}
 norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 </script></body></html>
