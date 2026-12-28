@@ -661,11 +661,12 @@ c.onpointercancel=e=>{if(fdrag&&e.pointerId==fdrag.id){fdrag=null;return}cancel(
 let os=-1,odrag=null,labels=[];
 const oseg=o=>{const w=walls()[o.w];return w&&[at(w[0],w[1],o.off),at(w[0],w[1],o.off+o.wd)]};
 const olimits=i=>{const o=s.o[i],w=walls()[o.w];let lo=0,hi=len(w[0],w[1]);s.o.forEach((x,j)=>{if(j==i||x.w!=o.w)return;if(x.off+x.wd<=o.off+1)lo=Math.max(lo,x.off+x.wd);else if(x.off>=o.off+o.wd-1)hi=Math.min(hi,x.off)});return[lo,hi]};
-function opick(i){os=i;sel=dsel=xs=fs=-1;const o=s.o[i];$('ov').value=o.wd;$('oo').value=o.off;$('oh').value=OH(o);$('os').value=OS(o);draw('Тяните за кружки, чтобы изменить ширину, за середину, чтобы передвинуть.')}
+function opick(i){os=i;sel=dsel=xs=fs=-1;const o=s.o[i];$('ov').value=o.wd;$('oo').value=o.off;$('oh').value=OH(o);$('os').value=OS(o);draw(o.t==='d'?'Перетащите дверь вдоль стены. Ширина меняется в поле.':'Тяните за кружки, чтобы изменить ширину, за середину, чтобы передвинуть.')}
 function drawOpening(){if(!s.o[os]||!oseg(s.o[os]))os=-1;$('opn').hidden=os<0;$('dooroptions').hidden=os<0||s.o[os]?.t!=='d';if(os<0)return;const q=oseg(s.o[os]).map(scr),col=getComputedStyle(document.documentElement).getPropertyValue('--accent');g.strokeStyle=col;g.lineWidth=5;g.beginPath();g.moveTo(...q[0]);g.lineTo(...q[1]);g.stroke();g.fillStyle=col;for(const p of q){g.beginPath();g.arc(...p,9,0,7);g.fill()}
 for(const[id,v]of[['ov',s.o[os].wd],['oo',s.o[os].off]])if(document.activeElement!=$(id))$(id).value=v}
 const ohit=p=>s.o.findIndex(o=>{const q=oseg(o);return q&&near(q[0],q[1],p).d<16});
 function oset(){const o=s.o[os];if(!o||!walls()[o.w])return;const n={...o,wd:+$('ov').value,off:+$('oo').value,ht:+$('oh').value,sill:+$('os').value},[lo,hi]=olimits(os);
+if(o.t==='d'&&n.wd===o.wd&&n.ht===OH(o)&&n.sill===OS(o)&&n.off!==o.off&&Number.isFinite(n.off)){const d=doorEntries().find(v=>v.outer&&v.i===os);if(d){const m=doorMoveInfo(d);snapshot();o.off=doorPosition(m,n.off);$('oo').value=o.off;return draw()}}
 if(!OBMERCore.validOpening(n,len(...walls()[o.w].slice(0,2)),s.h,s.o.filter((x,i)=>i!==os&&x.w===o.w))){opick(os);return draw('Такой проём не помещается на стене.')}snapshot();s.o[os]=n;draw()}
 for(const id of['ov','oo','oh','os'])$(id).onchange=oset;
 $('odel').onclick=()=>{snapshot();s.o.splice(os,1);s.dimOffsets={};os=-1;draw()};
@@ -703,7 +704,7 @@ const[d1,d2]=[pos(dim.a),pos(dim.b)].sort((x,y)=>x-y),mine=s.o.filter(x=>x.w==i)
 let t=mine.find(x=>close(x.off,d1)&&close(x.off+x.wd,d2));mode='width';
 if(!t){mode='move';t=mine.find(x=>close(x.off,d2));if(!t){t=mine.find(x=>close(x.off+x.wd,d1));sign=-1}}
 if(!t)return null;return{o:t,mode,sign,wall:w,outer:i,others:mine.filter(x=>x!==t),len:L,name:t.t=='d'?'Дверь':'Окно',set:n=>{t.off=n.off;t.wd=n.wd}}}
-function applyOpening(q,value,delta){const{o,wall:[a,b]}=q;let lo=0,hi=q.len;for(const x of q.others){if(x.off+x.wd<=o.off+1)lo=Math.max(lo,x.off+x.wd);else if(x.off>=o.off+o.wd-1)hi=Math.min(hi,x.off)}
+function applyOpening(q,value,delta){const{o,wall:[a,b]}=q;if(q.name==='Дверь'&&q.mode==='move'){if(!Number.isFinite(delta))return '';const off=doorPosition({a,b,off:o.off,width:o.wd,others:q.others.map(v=>[v.off,v.wd])},o.off+q.sign*delta);if(off!==o.off){snapshot();q.set({off,wd:o.wd})}return ''}let lo=0,hi=q.len;for(const x of q.others){if(x.off+x.wd<=o.off+1)lo=Math.max(lo,x.off+x.wd);else if(x.off>=o.off+o.wd-1)hi=Math.min(hi,x.off)}
 let off=o.off,wd=o.wd;
 if(q.mode=='width'){wd=value;const k=Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1])?0:1;if(b[k]<a[k])off=o.off+o.wd-wd;off=Math.max(lo,Math.min(off,hi-wd));if(wd<200||off<lo||off+wd>hi+1)return'Такая ширина не помещается на стене.'}
 else{off=Math.round(o.off+q.sign*delta);if(off<lo||off+wd>hi+0.001)return q.name+' не помещается на этом расстоянии.'}
@@ -766,17 +767,73 @@ function doorHit(p){
  }
  return best;
 }
-function setDoorSwing(entry,settings){
+function setDoorSwing(entry,settings,offset){
  const o=entry.outer?s.o[entry.i]:s.x[entry.i]?.o?.[entry.j],width=entry.outer?o?.wd:o?.[1];
  if(!o||!width||![-1,1].includes(settings.side)||![-1,1].includes(settings.hinge)||!Number.isFinite(settings.angle)||settings.angle<0||settings.angle>180||settings.leaf!=null&&(!Number.isFinite(settings.leaf)||settings.leaf<=0||settings.leaf>width))return 'Угол 0–180°, ширина полотна не больше проёма.';
- snapshot();if(entry.outer)o.swing=settings;else{o[2]=o[2]??Math.min(2100,s.h);o[3]=settings}draw();return '';
+ snapshot();if(Number.isFinite(offset)){const m=doorMoveInfo(entry);if(m)m.set(doorPosition(m,offset))}if(entry.outer)o.swing=settings;else{o[2]=o[2]??Math.min(2100,s.h);o[3]=settings}draw();return '';
 }
 function doorDialog(entry){
- const d=entry.geom,c=d.cfg,{hits,closest}=OBMERDoors.inspect(d,doorObstacles()),opt=(v,t,chosen)=>'<option value="'+v+'"'+(v===chosen?' selected':'')+'>'+t+'</option>';
- show('<b>Открывание двери</b><p>Проём: '+Math.round(entry.width)+' мм · полотно: '+Math.round(c.leaf)+' мм</p><label>Петли (по направлению стены)<select id="dsH">'+opt(1,'Начало проёма',c.hinge)+opt(-1,'Конец проёма',c.hinge)+'</select></label><label>Сторона открывания<select id="dsS">'+opt(1,'Сторона 1',c.side)+opt(-1,'Сторона 2',c.side)+'</select></label><label>Угол, °<input id="dsA" type="number" inputmode="numeric" min="0" max="180" value="'+c.angle+'"></label><label>Полотно, мм (пусто = проём − 100)<input id="dsL" type="number" inputmode="numeric" min="1" max="'+entry.width+'" placeholder="'+Math.max(1,entry.width-100)+'" value="'+(entry.raw?.leaf==null?'':c.leaf)+'"></label><label><input id="dsC" type="checkbox" '+(c.clearance?'checked':'')+'> Размер от края полотна</label><p>'+ (hits.length?'⚠ Столкновение: '+esc([...new Set(hits.map(v=>v.name))].join(', ')):'Столкновений в плоскости плана нет.')+(closest?'<br>До ближайшего объекта: '+Math.round(closest.d)+' мм ('+esc(closest.item.name)+')':'')+'</p><button id="dsApply">Применить</button>');
- $('dsApply').onclick=()=>{const settings={hinge:+$('dsH').value,side:+$('dsS').value,angle:$('dsA').value===''?NaN:+$('dsA').value,leaf:$('dsL').value===''?null:+$('dsL').value,clearance:!!$('dsC').checked};const err=setDoorSwing(entry,settings);if(err)return alert(err);dlg.close()};
+ const d=entry.geom,c=d.cfg,m=doorMoveInfo(entry),{hits,closest}=OBMERDoors.inspect(d,doorObstacles()),opt=(v,t,chosen)=>'<option value="'+v+'"'+(v===chosen?' selected':'')+'>'+t+'</option>';
+ show('<b>Открывание двери</b><p>Проём: '+Math.round(entry.width)+' мм · полотно: '+Math.round(c.leaf)+' мм</p><label>От начала стены, мм<input id="dsO" type="number" inputmode="numeric" min="0" value="'+Math.round(m.off)+'"></label><label>Петли (по направлению стены)<select id="dsH">'+opt(1,'Начало проёма',c.hinge)+opt(-1,'Конец проёма',c.hinge)+'</select></label><label>Сторона открывания<select id="dsS">'+opt(1,'Сторона 1',c.side)+opt(-1,'Сторона 2',c.side)+'</select></label><label>Угол, °<input id="dsA" type="number" inputmode="numeric" min="0" max="180" value="'+c.angle+'"></label><label>Полотно, мм (пусто = проём − 100)<input id="dsL" type="number" inputmode="numeric" min="1" max="'+entry.width+'" placeholder="'+Math.max(1,entry.width-100)+'" value="'+(entry.raw?.leaf==null?'':c.leaf)+'"></label><label><input id="dsC" type="checkbox" '+(c.clearance?'checked':'')+'> Размер от края полотна</label><p>'+ (hits.length?'⚠ Столкновение: '+esc([...new Set(hits.map(v=>v.name))].join(', ')):'Столкновений в плоскости плана нет.')+(closest?'<br>До ближайшего объекта: '+Math.round(closest.d)+' мм ('+esc(closest.item.name)+')':'')+'</p><button id="dsApply">Применить</button>');
+ $('dsApply').onclick=()=>{const settings={hinge:+$('dsH').value,side:+$('dsS').value,angle:$('dsA').value===''?NaN:+$('dsA').value,leaf:$('dsL').value===''?null:+$('dsL').value,clearance:!!$('dsC').checked};const err=setDoorSwing(entry,settings,$('dsO').value===''?undefined:+$('dsO').value);if(err)return alert(err);dlg.close()};
 }
 $('dooroptions').onclick=()=>{const d=doorEntries().find(v=>v.outer&&v.i===os);if(d)doorDialog(d)};
 
-initTools20();norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
+
+// A door is dragged as a whole; openings are the only positional limits.
+// Collisions with furniture or wall junctions remain visual feedback only.
+function doorMoveInfo(entry){
+ if(entry.outer){const o=s.o[entry.i],w=o&&walls()[o.w];if(!w)return null;return {a:w[0],b:w[1],off:o.off,width:o.wd,others:s.o.filter(v=>v!==o&&v.w===o.w).map(v=>[v.off,v.wd]),set:v=>{o.off=v}}}
+ const w=s.x[entry.i],d=w?.o?.[entry.j];if(!d)return null;return {a:w.a,b:w.b,off:d[0],width:d[1],others:w.o.filter(v=>v!==d),set:v=>{d[0]=v}};
+}
+function doorPosition(m,wanted){
+ const max=Math.max(0,len(m.a,m.b)-m.width),target=Math.max(0,Math.min(max,Math.round(wanted)));
+ // Free start positions on the wall. The nearest available position is used
+ // even on the opposite side of another opening; no modal rejection.
+ const cuts=m.others.map(([off,wd])=>[off-m.width,off+wd]),options=[target,0,max,...cuts.flat()];
+ const valid=options.filter(v=>v>=0&&v<=max&&cuts.every(([a,b])=>v<=a||v>=b));
+ return valid.length?valid.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]:m.off;
+}
+function doorDragHit(p){
+ let choice=null,best=13;
+ for(const entry of doorEntries()){
+  const m=doorMoveInfo(entry),a=at(m.a,m.b,m.off),b=at(m.a,m.b,m.off+m.width),d=Math.min(near(a,b,p).d,near(entry.geom.pivot,entry.geom.tip,p).d);
+  if(d<best){best=d;choice={entry,m}}
+ }
+ return choice;
+}
+let doorDrag=null;
+function installDoorDrag(){
+ const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
+ c.onpointerdown=e=>{
+  const p=xy(e);
+  if(doorDrag){ // A second finger changes to the normal pinch gesture.
+   if(doorDrag.id===e.pointerId)return;
+   const first=doorDrag;if(first.saved)s=rollbackSnapshot();doorDrag=null;
+   F.set(first.id,first.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;
+  }
+  if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')){
+   const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
+  }
+  down(e);
+ };
+ c.onpointermove=e=>{
+  const d=doorDrag;if(!d||d.id!==e.pointerId)return move(e);
+  const p=xy(e),dx=p[0]-d.start[0],dy=p[1]-d.start[1],m=d.m,L=Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1]);d.last=p;
+  if(!d.saved&&Math.hypot(dx,dy)<5)return;
+  const off=doorPosition(m,m.off+(dx*(m.b[0]-m.a[0])+dy*(m.b[1]-m.a[1]))/L/z);
+  if(!d.saved&&off===m.off)return;
+  if(!d.saved){snapshot();d.saved=true;sel=xs=os=fs=dsel=-1}
+  m.set(off);draw('Дверь перемещается вдоль стены.'); 
+ };
+ c.onpointerup=e=>{
+  const d=doorDrag;if(!d||d.id!==e.pointerId)return up(e);doorDrag=null;
+  if(d.saved){draw('Дверь перемещена.');return}
+  if(d.entry.outer){const q=doorMoveInfo(d.entry),p=xy(e);if(near(at(q.a,q.b,q.off),at(q.a,q.b,q.off+q.width),p).d<13)return opick(d.entry.i)}
+  return doorDialog(d.entry);
+ };
+ c.onpointercancel=e=>{if(doorDrag?.id===e.pointerId){const d=doorDrag;doorDrag=null;if(d.saved)s=rollbackSnapshot();draw();return}cancel(e)};
+}
+
+initTools20();installDoorDrag();norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 
