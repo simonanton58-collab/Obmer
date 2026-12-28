@@ -100,7 +100,8 @@ if(layerOn('openings'))for(const w of s.x)for(const x of doors(w)){const q=gap(w
 if(layerOn('furniture'))drawFurniture(segs);else $('furn').hidden=true;
 if(layerOn('openings'))drawDoorSwings(segs,dimLabel,css);
 if(layerOn('dimensions')&&layerOn('furniture')&&layerOn('furnitureDimensions')&&fs>=0){for(const r of engineeringRows(s))if(layerOn(serviceSpec(r)[2])){const [x,y]=scr(r.p);boxes.push([x-12,y-10,x+12,y+10])}for(const d of furnitureDims(outline))paintDim(d,d.targetKind==='service'?'#087b9e':css('--accent'),1.4)}
-placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;paintEngineering();if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
+if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engineeringDims())paintDim(d,css('--muted'),1);paintEngineering(boxes,dimLabel);
+placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
 if(layerOn('walls'))s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
@@ -296,7 +297,7 @@ $('column').onclick=()=>{show('<b>Колонна</b>'+num('colw',400,'Ширин
 
 $('all').onclick=()=>{fit();draw()};
 $('door').onclick=()=>opening('d');$('win').onclick=()=>opening('w');
-$('h').onchange=()=>{const v=+$('h').value;if(Number.isFinite(v)&&v>0&&s.o.every(o=>OH(o)+OS(o)<=v)&&s.e.every(e=>e.y<=v)&&s.x.every(w=>(w.o||[]).every(d=>d.length<3||d[2]<=v))){snapshot();s.h=v}else return draw('Высота должна быть выше всех проёмов и розеток.');draw()};
+$('h').onchange=()=>{const v=+$('h').value;if(Number.isFinite(v)&&v>0&&s.o.every(o=>OH(o)+OS(o)<=v)&&engineeringRows(s).every(e=>e.h<=v)&&s.x.every(w=>(w.o||[]).every(d=>d.length<3||d[2]<=v))){snapshot();s.h=v}else return draw('Высота должна быть выше всех проёмов и розеток.');draw()};
 $('len').onkeydown=e=>{if(e.key=='Enter')$('ok').click()};
 function historyStep(from,to){if(!from.length)return;to.push(JSON.stringify(s));if(to.length>100)to.shift();s=JSON.parse(from.pop());sel=dsel=xs=fs=os=-1;dm=xm=null;resetDraft();norm();draw()}
 $('undo').onclick=()=>historyStep(hist,future);
@@ -548,7 +549,8 @@ F3.forEach((w,i)=>{if(!w.t&&!s.o.some(o=>o.w==i))add([w.a,w.b,w.b,w.a],0,H,'wall
 for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=at(w.a,w.b,o.off+o.wd),q=[p,e,w.sh(e),w.sh(p)],z=OS(o),top=z+OH(o);add(q,0,z,'wall');add(q,top,H,'wall');
 openingModel(q,z,top,o.t==='d',add)}
 for(const w of s.x)for(const d of doors(w)){const q=gap(w,d),h=Math.min(d[2]??2100,s.h);add(q,h,H,'wall');openingModel(q,0,h,true,add)}
-for(const o of s.f||[])for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0,z1,col[3]?'glass':'furn',col);return out}
+for(const o of s.f||[])for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0,z1,col[3]?'glass':'furn',col);
+for(const r of engineeringRows(s)){const spec=serviceSpec(r);if(!layerOn(spec[2]))continue;const elec=spec[2]==='electrical',diam=elec?70:(r.diameter||60),radius=diam/2,depth=elec?15:35,col=elec?[230,170,45]:r.kind==='hot'?[216,75,65]:r.kind==='drain'?[85,95,105]:[55,143,210],u=r.face?.u||[1,0],n=r.face?.n||[0,1],p=r.p,point=(a,b)=>[p[0]+u[0]*a+n[0]*b,p[1]+u[1]*a+n[1]*b],q=[point(-radius,1),point(radius,1),point(radius,depth),point(-radius,depth)];add(q,Math.max(0,r.h-radius),r.h+radius,'furn',col)}return out}
 let wallEdgesCache3={key:null,edges:[]};
 function wallFeatureEdges3(items){
  const walls=items.filter(b=>b.kind==='wall'),key=JSON.stringify(walls.map(b=>[b.q,b.z0,b.z1]));
@@ -717,7 +719,7 @@ for(const[a,b,i]of walls()){const a0=old.p[i],b0=old.p[(i+1)%n],[d,l]=shift(a0,a
 for(const x of s.o.concat(s.e||[]))if(x.w==i){const key=x.wd?'off':'x';x[key]=Math.round(x[key]+d);if(x[key]<0||x[key]+(x.wd||0)>l+1)return fail('Дверь, окно или розетка не помещается. Ничего не изменено.')}
 if(s.m[i])s.m[i]=Math.round(l)}
 for(let i=0;i<s.x.length;i++){const w=s.x[i],o=old.x[i],[d,l]=shift(o.a,w.a,o.b,w.b);if(l<100||(w.b[0]-w.a[0])*(o.b[0]-o.a[0])+(w.b[1]-w.a[1])*(o.b[1]-o.a[1])<=0)return fail('Перегородка станет слишком короткой.');
-for(const x of w.o||[]){x[0]=Math.round(x[0]+d);if(x[0]<0||x[0]+x[1]>l+1)return fail('Дверь в перегородке не помещается. Ничего не изменено.')}}
+for(const x of w.o||[]){x[0]=Math.round(x[0]+d);if(x[0]<0||x[0]+x[1]>l+1)return fail('Дверь в перегородке не помещается. Ничего не изменено.')}for(const e of w.services||[])e.x=Math.round(e.x+d)}
 // a partition must not end up inside a window or door
 const inside=(t,p)=>walls().some(([a,b,i])=>{const q=near(a,b,scr(p));if(q.d>2)return false;const d=q.k*len(a,b);return t.o.some(o=>o.w==i&&d>o.off+20&&d<o.off+o.wd-20)});
 for(let i=0;i<s.x.length;i++)for(const e of['a','b'])if(inside(s,s.x[i][e])){const now=s;s=old;const was=inside(old,old.x[i][e]);s=now;if(!was)return fail('Перегородка попадёт в проём. Ничего не изменено.')}
@@ -742,7 +744,7 @@ snapshot();q.set({off:Math.round(off),wd:Math.round(wd)});if(lockConflict()){s=r
 function askOpening(dim,q){const title=q.mode=='width'?`Ширина: ${q.name.toLowerCase()}`:`${q.name}: расстояние`;
 show(`<b>${title}</b><label for="dv">Новое значение, мм</label><input id="dv" type="number" inputmode="numeric" value="${dim.value}"><button id="dok">Изменить</button>`);
 $('dok').onclick=()=>{const v=Math.round(+$('dv').value);if(!(v>=0))return;const err=applyOpening(q,v,v-dim.value);dlg.close();draw();if(err)alert(err)}}
-function askDim(dim){if(dim.kind==='furnitureGap')return furnitureDimDialog(dim);if(dim.kind==='innerLength'){const w=s.x[dim.wall];if(!w)return;pick(dim.wall,dim.side||1);$('xl').focus?.();return draw('Измените длину выбранной грани и нажмите «Применить».')}const q=openingDim(dim);if(q)return askOpening(dim,q);const k=Math.abs(dim.b[0]-dim.a[0])>Math.abs(dim.b[1]-dim.a[1])?0:1,first=dim.a[k]<dim.b[k]?'a':'b',names=k?['верхнюю','нижнюю']:['левую','правую'];
+function askDim(dim){if(dim.kind==='engineering')return serviceGroupDialog(dim.rows.map(serviceRow).filter(Boolean));if(dim.kind==='furnitureGap')return furnitureDimDialog(dim);if(dim.kind==='innerLength'){const w=s.x[dim.wall];if(!w)return;pick(dim.wall,dim.side||1);$('xl').focus?.();return draw('Измените длину выбранной грани и нажмите «Применить».')}const q=openingDim(dim);if(q)return askOpening(dim,q);const k=Math.abs(dim.b[0]-dim.a[0])>Math.abs(dim.b[1]-dim.a[1])?0:1,first=dim.a[k]<dim.b[k]?'a':'b',names=k?['верхнюю','нижнюю']:['левую','правую'];
 show(`<b>Расстояние</b><label for="dv">Новое значение, мм</label><input id="dv" type="number" inputmode="numeric" value="${dim.value}"><button data-s="${first}">Двигать ${names[0]} стену</button><button data-s="${first=='a'?'b':'a'}">Двигать ${names[1]} стену</button>`+(constraintFor(dim)?'<button id="dimlock">'+(OBMERLocks.has(s.locks,constraintFor(dim))?'Снять фиксацию':'Фиксировать размер')+'</button>':''));
 if(constraintFor(dim))$('dimlock').onclick=()=>{dlg.close();lockCurrent(constraintFor(dim))};
 dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=Math.round(+$('dv').value);if(!(v>0))return;const err=moveWall(dim,b.dataset.s,v);dlg.close();sel=xs=os=-1;fit();draw(err||'Стена передвинута. Кнопка ↶ вернёт назад.');if(err)alert(err)})}
@@ -856,7 +858,7 @@ function doorDragHit(p){
 }
 function installDoorDrag(){
  const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel,oldTap=tap;
- tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20&&labelAt(xy(e))?.dim.kind==='furnitureGap')return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
+ tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e),r=serviceHits.find(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12);if(r)return serviceGroupDialog(r.rows||[r])}if(!xm&&!dm&&!draftAction&&!tool20&&['furnitureGap','engineering'].includes(labelAt(xy(e))?.dim.kind))return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
  c.oncontextmenu=e=>e.preventDefault();
  c.onpointerdown=e=>{
   const p=xy(e);
@@ -866,7 +868,7 @@ function installDoorDrag(){
    F.set(first.id,first.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;
   }
   if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')){
-   if(labelAt(p)?.dim.kind==='furnitureGap')return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
+   if(['furnitureGap','engineering'].includes(labelAt(p)?.dim.kind)||serviceHits.some(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12))return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
   }
   down(e);
  };

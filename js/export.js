@@ -64,5 +64,6 @@ for(const d of innerSegmentDims())exportDim(d);
 for(const d of openingDims())exportDim(d);
 for(const f of s.f||[]){const q=fpts(f);q.forEach((a,i)=>L('FURNITURE',a,q[(i+1)%4]))}
 for(const z of s.ceilings||[]){for(const[a,b]of OBMERCeilings.edges(z.p))L('CEILINGS',a,b);const p=z.p[0];o.push(0,'TEXT',8,'CEILINGS',10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,100,1,'H '+z.h)}
-for(const r of engineeringRows(s)){const layer=serviceSpec(r)[2].toUpperCase(),p=r.p;L(layer,[p[0]-50,p[1]],[p[0]+50,p[1]]);L(layer,[p[0],p[1]-50],[p[0],p[1]+50]);o.push(0,'TEXT',8,layer,10,(p[0]+70).toFixed(1),20,(-p[1]).toFixed(1),40,80,1,r.kind+' H '+r.h)}
+for(const r of engineeringRows(s)){const layer=serviceSpec(r)[2].toUpperCase(),p=r.p;if(serviceSpec(r)[2]==='electrical'){const q=[[-35,-35],[35,-35],[35,35],[-35,35]].map(v=>[p[0]+v[0],p[1]+v[1]]);q.forEach((a,i)=>L(layer,a,q[(i+1)%4]))}else o.push(0,'CIRCLE',8,layer,10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,(r.diameter||60)/2);o.push(0,'TEXT',8,layer,10,(p[0]+70).toFixed(1),20,(-p[1]).toFixed(1),40,80,1,r.kind+' H '+r.h+(r.diameter?' D '+r.diameter:''))}
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
+
