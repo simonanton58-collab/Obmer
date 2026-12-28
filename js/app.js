@@ -464,16 +464,16 @@ function roomTable(model){
 }
 function openingSchedule(plan){
  const rows=[];
- for(const o of plan.o||[]){const depth=plan.tw?.[o.w]??plan.t??0;rows.push({type:o.t==='d'?'Дверь':'Окно',wall:'Стена '+(o.w+1),off:o.off,width:o.wd,height:OH(o),sill:OS(o),depth,reveal:(2*OH(o)+o.wd*(o.t==='d'?1:2))*depth/1e6})}
- for(const [i,w] of (plan.x||[]).entries())for(const [j,d] of (w.o||[]).entries()){const ht=Math.min(d[2]??2100,plan.h||2700);rows.push({type:'Дверь',wall:'Перегородка '+(i+1),off:d[0],width:d[1],height:ht,sill:0,depth:w.t,reveal:(2*ht+d[1])*w.t/1e6,i,j})}
+ for(const [index,o] of (plan.o||[]).entries()){const ht=OH(o),door=o.t==='d',detail=o.detail||{},metric=openingMetric22(detail,plan.tw?.[o.w]??plan.t??0,o.wd,ht,door);rows.push({type:door?'Дверь':'Окно',wall:'Стена '+(o.w+1),off:o.off,width:o.wd,height:ht,sill:OS(o),...metric,detail,index})}
+ for(const [i,w] of (plan.x||[]).entries())for(const [j,d] of (w.o||[]).entries()){const ht=Math.min(d[2]??2100,plan.h||2700),detail=d[4]||{},metric=openingMetric22(detail,w.t,d[1],ht,true);rows.push({type:'Дверь',wall:'Перегородка '+(i+1),off:d[0],width:d[1],height:ht,sill:0,...metric,detail,i,j})}
  return rows;
 }
 function openingTable(plan,edit=false){
  const rows=openingSchedule(plan);if(!rows.length)return '<p>Проёмов нет.</p>';
- return '<div class="zone-table"><table><tr><th>Проём</th><th>Ш×В, мм</th><th>Отступ / от пола, мм</th><th>Глубина, мм</th><th>Откосы, м²</th></tr>'+rows.map(r=>'<tr><td>'+r.type+'<br><small>'+r.wall+'</small></td><td>'+r.width+' × '+r.height+(edit&&r.i!==undefined?'<br><button data-dh="'+r.i+':'+r.j+'">Высота</button><button data-ds="'+r.i+':'+r.j+'">Открывание</button>':'')+'</td><td>'+r.off+' / '+r.sill+'</td><td>'+r.depth+'</td><td>'+r.reveal.toFixed(2)+'</td></tr>').join('')+'<tr><th colspan="4">Откосы, всего</th><th>'+rows.reduce((t,r)=>t+r.reveal,0).toFixed(2)+'</th></tr></table></div><small>Откосы по полной толщине стены, без вычета рамы; для двери — 3 стороны, для окна — 4.</small>';
+ return '<div class="zone-table"><table><tr><th>Проём</th><th>Ш×В, мм</th><th>Отступ / от пола, мм</th><th>Глубина, мм</th><th>Откосы, м²</th></tr>'+rows.map(r=>'<tr><td>'+r.type+'<br><small>'+r.wall+'</small>'+(edit?'<br><button data-od22="'+(r.i===undefined?'o:'+r.index:'i:'+r.i+':'+r.j)+'">Обмер</button>':'')+'</td><td>'+r.width+' × '+r.height+(edit&&r.i!==undefined?'<br><button data-dh="'+r.i+':'+r.j+'">Высота</button><button data-ds="'+r.i+':'+r.j+'">Открывание</button>':'')+'</td><td>'+r.off+' / '+r.sill+'</td><td>'+r.depth+'</td><td>'+r.reveal.toFixed(2)+'</td></tr>').join('')+'<tr><th colspan="4">Откосы, всего</th><th>'+rows.reduce((t,r)=>t+r.reveal,0).toFixed(2)+'</th></tr></table></div><small>Откосы по измеренной глубине каждой стороны, при отсутствии замера — по толщине стены; дверь — 3 стороны, окно — 4.</small>';
 }
 function setInnerDoorHeight(i,j,h){const d=s.x[i]?.o?.[j];if(!d||!Number.isFinite(h)||h<200||h>s.h)return 'Высота от 200 мм до высоты потолка.';snapshot();d[2]=h;draw();return ''}
-function openingDialog(){show('<b>Ведомость проёмов</b>'+openingTable(s,true));dlg.querySelectorAll('[data-dh]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.dh.split(':').map(Number),d=s.x[i].o[j],h=prompt('Высота двери, мм',d[2]??Math.min(2100,s.h));if(h===null)return;const e=setInnerDoorHeight(i,j,Number(h));if(e)return alert(e);openingDialog()});dlg.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.ds.split(':').map(Number),d=doorEntries().find(v=>!v.outer&&v.i===i&&v.j===j);if(d)doorDialog(d)})}
+function openingDialog(){show('<b>Ведомость проёмов</b>'+openingTable(s,true)+openingDetailsTable22(s));dlg.querySelectorAll('[data-od22]').forEach(b=>b.onclick=()=>{const [k,i,j]=b.dataset.od22.split(':');openingDetailDialog22(k==='i',+i,+j,openingDialog)});dlg.querySelectorAll('[data-dh]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.dh.split(':').map(Number),d=s.x[i].o[j],h=prompt('Высота двери, мм',d[2]??Math.min(2100,s.h));if(h===null)return;const e=setInnerDoorHeight(i,j,Number(h));if(e)return alert(e);openingDialog()});dlg.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.ds.split(':').map(Number),d=doorEntries().find(v=>!v.outer&&v.i===i&&v.j===j);if(d)doorDialog(d)})}
 $('openings').onclick=openingDialog;
 function roomList(){
  const m=roomModel(s);show('<b>Помещения — '+esc(P().rooms[db.j].name)+'</b>'+(m.error?'<p>'+esc(m.error)+'</p>':m.rooms.length?'<div class="zone-list">'+m.rooms.map(r=>'<div class="zone-item"><div><b><span class="zone-dot" style="background:'+r.color+'"></span>'+esc(r.name)+'</b><br><small>'+r.area.toFixed(2)+' м² · H '+r.height+' мм · '+r.volume.toFixed(2)+' м³</small></div><button data-zone="'+r.index+'">Изменить</button></div>').join('')+'</div>'+roomTable(m):'<p>Свободных помещений нет.</p>'));
@@ -538,7 +538,7 @@ function report(options={}){
 
  try{project.rooms.forEach((r,j)=>{s=r.s;db.j=j;xs=-1;const m=roomModel(s),v=stats(s),saved=s.layers;s.layers={};try{
  for(const [i,sheet] of planSheetSet(options).entries())album.plan((project.rooms.length===1&&i===0?'OBMER · Обмерный альбом · ':'')+r.name+' · '+sheet.title,sheet.html);
- const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Ведомость отделки',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
+ const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(openingDetailsTable22(s)?[['Детальный обмер проёмов',openingDetailsTable22(s)]]:[]),...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Ведомость отделки',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
  album.tables((project.rooms.length===1&&options.overview===false?'OBMER · Обмерный альбом · ':'')+r.name+' · Ведомости',tables,(project.rooms.length===1?projectInfo:'')+(v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':''));
  if(options.elev||options.photos)for(const e of pdfElevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;
  const d=elevationData(e.i,e.inner,e.side),complex=d.sv.length>6||d.opens.length>2||d.segments.length>3;for(const {i} of attached)printedPhotos.add(i);
@@ -566,7 +566,7 @@ for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=a
 openingModel(q,z,top,o.t==='d',add)}
 for(const w of s.x)for(const d of doors(w)){const q=gap(w,d),h=Math.min(d[2]??2100,s.h);add(q,h,H,'wall');openingModel(q,0,h,true,add)}
 for(const o of s.f||[])for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0+(o.z0||0),z1+(o.z0||0),col[3]?'glass':'furn',col);
-for(const r of engineeringRows(s)){const spec=serviceSpec(r);if(!layerOn(spec[2]))continue;const elec=spec[2]==='electrical',diam=elec?70:(r.diameter||60),radius=diam/2,depth=elec?15:35,col=elec?[230,170,45]:r.kind==='hot'?[216,75,65]:r.kind==='drain'?[85,95,105]:[55,143,210],u=r.face?.u||[1,0],n=r.face?.n||[0,1],p=r.p,point=(a,b)=>[p[0]+u[0]*a+n[0]*b,p[1]+u[1]*a+n[1]*b],q=[point(-radius,1),point(radius,1),point(radius,depth),point(-radius,depth)];add(q,Math.max(0,r.h-radius),r.h+radius,'furn',col)}return out}
+for(const r of engineeringRows(s)){const spec=serviceSpec(r);if(!layerOn(spec[2]))continue;const elec=spec[2]==='electrical',diam=elec?70:(r.diameter||60),radius=diam/2,depth=elec?15:35,col=[1,3,5].map(i=>parseInt(serviceColor(r).slice(i,i+2),16)),u=r.face?.u||[1,0],n=r.face?.n||[0,1],p=r.p,point=(a,b)=>[p[0]+u[0]*a+n[0]*b,p[1]+u[1]*a+n[1]*b],q=[point(-radius,1),point(radius,1),point(radius,depth),point(-radius,depth)];add(q,Math.max(0,r.h-radius),r.h+radius,'furn',col)}return out}
 let wallEdgesCache3={key:null,edges:[]};
 function wallFeatureEdges3(items){
  const walls=items.filter(b=>b.kind==='wall'),key=JSON.stringify(walls.map(b=>[b.q,b.z0,b.z1]));
@@ -574,7 +574,7 @@ function wallFeatureEdges3(items){
  return wallEdgesCache3.edges;
 }
 let geometryCache3;
-function visibleGeometry3(isolated){const key=JSON.stringify([s.p,s.closed,s.x,s.o,s.f,s.e,s.services,s.ceilings,s.roomData,s.h,s.t,s.tw,s.layers,low,isolateRoom3]);if(geometryCache3?.key!==key)geometryCache3={key,items:prisms().filter(b=>prismVisible(b,isolated))};return geometryCache3.items}
+function visibleGeometry3(isolated){const key=JSON.stringify([s.p,s.closed,s.x,s.o,s.f,s.e,s.services,s.ceilings,s.roomData,s.h,s.t,s.tw,s.layers,P().symbols,low,isolateRoom3]);if(geometryCache3?.key!==key)geometryCache3={key,items:prisms().filter(b=>prismVisible(b,isolated))};return geometryCache3.items}
 function draw3(){const cv=$('c3');if(glUnavailable)return;const gl=gl3||(gl3=initGl(cv));if(!gl){glUnavailable=true;$('v3').hidden=true;return draw('3D недоступно: браузер не поддерживает WebGL.');}const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 const model=roomModel(s),isolated=model.rooms.find(r=>r.index===isolateRoom3),all=isolated?isolated.outer:s.p.concat(s.x.flatMap(w=>[w.a,w.b]),(s.f||[]).flatMap(f=>fpts(f)));if(all.length<2)return;
 const X=all.map(p=>p[0]),Y=all.map(p=>p[1]),cx=(Math.min(...X)+Math.max(...X))/2,cy=(Math.min(...Y)+Math.max(...Y))/2,size=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))+Math.max(s.h,...model.rooms.map(r=>r.maxHeight));
@@ -685,7 +685,7 @@ if(r!==null&&!o.fixed?.x&&!o.fixed?.y)o.r=r}
 function drawFurniture(segs){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);if(!(s.f||[])[fs])fs=-1;
 (s.f||[]).forEach((o,i)=>{const q=fpts(o).map(scr),col=css(i==fs?'--accent':'--muted');g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle=css('--panel');g.fill();g.strokeStyle=col;g.lineWidth=i==fs?3:1.2;g.stroke();
 q.forEach((p,j)=>segs.push([p,q[(j+1)%4]]));const b=fpts(o,0,-o.d/2+Math.min(80,o.d/5)).map(scr);g.beginPath();g.moveTo(...b[0]);g.lineTo(...b[1]);g.stroke();
-g.font='11px system-ui';g.textAlign='center';g.fillStyle=col;const n=FURN[o.k]?.[0]||'Предмет';if(g.measureText(n).width<Math.max(o.w,o.d)*z-6){const c0=scr([o.x,o.y]);g.save();g.translate(...c0);if((o.r%180==0)!=(o.w>=o.d))g.rotate(-Math.PI/2);g.fillText(n,0,4);g.restore()}});
+g.font='11px system-ui';g.textAlign='center';g.fillStyle=col;const n=furnitureName22(o);if(g.measureText(n).width<Math.max(o.w,o.d)*z-6){const c0=scr([o.x,o.y]);g.save();g.translate(...c0);if((o.r%180==0)!=(o.w>=o.d))g.rotate(-Math.PI/2);g.fillText(n,0,4);g.restore()}});
 $('furn').hidden=fs<0}
 function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fz').value=o.z0||0;$('fm').innerHTML=Object.keys(MATS).map(n=>`<option value="${n}">${n||'Материал'}</option>`).join('');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
 function fsnap(o){const q=fpts(o),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),box=[[Math.min(...X),Math.max(...X)],[Math.min(...Y),Math.max(...Y)]],best=[151,151];
@@ -693,14 +693,14 @@ const lines=walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2]));
 for(const[a,b,half]of lines)for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k;if(box[m][1]<Math.min(a[m],b[m])||box[m][0]>Math.max(a[m],b[m]))continue;
 const at_=(a[k]+b[k])/2;for(const[edge,face]of[[box[k][0],at_+half],[box[k][1],at_-half]]){const d=face-edge;if(Math.abs(d)<Math.abs(best[k]))best[k]=d}}
 if(!o.fixed?.x&&Math.abs(best[0])<=150)o.x=Math.round(o.x+best[0]);if(!o.fixed?.y&&Math.abs(best[1])<=150)o.y=Math.round(o.y+best[1])}
-$('mebel').onclick=()=>{tool20=null;s.layers={...s.layers,furniture:true};draftAction=null;xm=null;draw();show('<b>Мебель и оборудование</b><div class="grid2">'+Object.entries(FURN).map(([k,v])=>`<button data-m="${k}">${v[0]}</button>`).join('')+'</div>');
-dlg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const[n,w,d,h]=FURN[b.dataset.m];dlg.close();snapshot();xm=dm=null;s.f.push({k:b.dataset.m,x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,w,d,h,r:0,z0:OBMEREquipment.elevation[b.dataset.m]||0});fpick(s.f.length-1)})};
+$('mebel').onclick=()=>{tool20=null;s.layers={...s.layers,furniture:true};draftAction=null;xm=null;draw();show('<b>Мебель и оборудование</b><button id="openLibrary22">Моя библиотека</button><div class="grid2">'+Object.entries(FURN).map(([k,v])=>`<button data-m="${k}">${v[0]}</button>`).join('')+'</div>');
+$('openLibrary22').onclick=libraryDialog22;dlg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const[n,w,d,h]=FURN[b.dataset.m];dlg.close();snapshot();xm=dm=null;s.f.push({k:b.dataset.m,x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,w,d,h,r:0,z0:OBMEREquipment.elevation[b.dataset.m]||0});fpick(s.f.length-1)})};
 for(const[id,key]of[['fw','w'],['fd','d'],['fh','h']])$(id).onchange=()=>{const v=+$(id).value;if(fs<0||!(v>=50&&v<=10000))return draw('Размер от 50 до 10000 мм.');snapshot();s.f[fs][key]=v;draw()};
 $('fz').onchange=()=>{const v=+$('fz').value;if(fs<0||!Number.isFinite(v)||v<0||v>20000)return draw('Высота от пола 0–20000 мм.');snapshot();s.f[fs].z0=v;draw()};
 $('fm').onchange=()=>{snapshot();s.f[fs].m=$('fm').value;draw()};
 $('frot').onclick=()=>{snapshot();s.f[fs].r=(s.f[fs].r+90)%360;fsnap(s.f[fs]);draw()};
 $('fcopy').onclick=()=>{snapshot();const o=s.f[fs];const copy={...o,x:o.x+200,y:o.y+200};delete copy.fixed;s.f.push(copy);fpick(s.f.length-1)};
-$('fdel').onclick=()=>{snapshot();s.f.splice(fs,1);fs=-1;draw()};
+$('fSaveLibrary22').onclick=()=>{const f=s.f[fs];if(f)libraryEdit22(-1,{...f,name:furnitureName22(f)})};$('fdel').onclick=()=>{snapshot();s.f.splice(fs,1);fs=-1;draw()};
 {const tap0=tap;tap=e=>{if(layerOn('furniture')&&!xm&&!dm&&!draftAction){const p=xy(e);for(let i=s.f.length-1;i>=0;i--)if(fhit(s.f[i],p))return fpick(i)}if(fs>=0){fs=-1;draw()}tap0(e)}}
 {const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
 c.onpointerdown=e=>{const p=xy(e),o=s.f[fs];if(!F.size&&!fdrag&&o&&!xm&&!dm&&!draftAction&&fhit(o,p)){c.setPointerCapture(e.pointerId);fdrag={id:e.pointerId,o,p,x:o.x,y:o.y,moved:false};return}down(e)};
@@ -719,7 +719,7 @@ function oset(){const o=s.o[os];if(!o||!walls()[o.w])return;const n={...o,wd:+$(
 if(o.t==='d'&&n.wd===o.wd&&n.ht===OH(o)&&n.sill===OS(o)&&n.off!==o.off&&Number.isFinite(n.off)){const d=doorEntries().find(v=>v.outer&&v.i===os);if(d){const m=doorMoveInfo(d);snapshot();o.off=doorPosition(m,n.off);$('oo').value=o.off;return draw()}}
 if(!OBMERCore.validOpening(n,len(...walls()[o.w].slice(0,2)),s.h,s.o.filter((x,i)=>i!==os&&x.w===o.w))){opick(os);return draw('Такой проём не помещается на стене.')}snapshot();s.o[os]=n;draw()}
 for(const id of['ov','oo','oh','os'])$(id).onchange=oset;
-$('odel').onclick=()=>{snapshot();s.o.splice(os,1);s.dimOffsets={};os=-1;draw()};
+$('outerDetail22').onclick=()=>{if(os>=0)openingDetailDialog22(false,os)};$('odel').onclick=()=>{snapshot();s.o.splice(os,1);s.dimOffsets={};os=-1;draw()};
 // Distances: tap a dimension, type millimetres, the chosen wall moves and stays parallel.
 function moveWall(dim,end,value){const k=Math.abs(dim.b[0]-dim.a[0])>Math.abs(dim.b[1]-dim.a[1])?0:1,m=1-k,dir=Math.sign(dim.b[k]-dim.a[k]),delta=Math.round((value-dim.value)*dir*(end=='b'?1:-1)),c=dim[end][k];
 const old=JSON.parse(JSON.stringify(s)),n=s.p.length,flat=(a,b)=>Math.abs(a[k]-b[k])<80;let kind=null,idx=-1,best=1e9;
@@ -794,7 +794,7 @@ function doorObstacles(){
  const out=solids().map(poly=>({poly,name:'Стена'}));
  // Walls without thickness still represent a physical boundary in the plan.
  for(const w of faces())if(!w.t){const i=walls().findIndex(a=>a[0]===w.a),L=len(w.a,w.b),cuts=s.o.filter(o=>o.w===i&&o.t==='d').sort((a,b)=>a.off-b.off);let from=0;for(const o of cuts.concat([{off:L,wd:0}])){if(o.off>from)out.push({poly:[at(w.a,w.b,from),at(w.a,w.b,o.off)],name:'Стена'});from=o.off+o.wd}}
- for(const f of s.f||[])out.push({poly:fpts(f),name:FURN[f.k]?.[0]||'Мебель'});
+ for(const f of s.f||[])out.push({poly:fpts(f),name:furnitureName22(f)});
  return out;
 }
 function drawDoorSwings(segs,label,css){
@@ -862,7 +862,7 @@ function syncDoorUI(msg){
 }
 $('innerDoorOptions').onclick=()=>{const d=selectedDoorEntry();if(d)doorDialog(d)};
 function removeDoor21(d){if(!d)return;const arr=d.outer?s.o:s.x[d.i]?.o,index=d.outer?d.i:d.j;if(!arr?.[index])return;snapshot();arr.splice(index,1);doorSelected=null;os=-1;s.dimOffsets={};draw('Дверной проём удалён.')}
-$('doorDelete21').onclick=()=>removeDoor21(selectedDoorEntry());
+$('innerDetail22').onclick=()=>{const d=selectedDoorEntry();if(d)openingDetailDialog22(!d.outer,d.i,d.j)};$('doorDelete21').onclick=()=>removeDoor21(selectedDoorEntry());
 $('doorDeselect').onclick=()=>{doorSelected=null;os=-1;draw()};
 function doorDragHit(p){
  let choice=null,best=Infinity;
@@ -915,7 +915,7 @@ function furnitureDims(outline=union(solids())){
  const o=s.f?.[fs];if(!o)return [];
  const segs=[];
  if(layerOn('walls')){for(const edge of outline)segs.push({edge,name:'Стена',kind:'wall'});for(const w of faces())if(!w.t)segs.push({edge:[w.a,w.b],name:'Стена',kind:'wall'})}
- s.f.forEach((v,i)=>{if(v!==o)for(const edge of OBMERFurnitureDims.edges(fpts(v)))segs.push({edge,name:FURN[v.k]?.[0]||'Мебель',kind:'furniture'})});
+ s.f.forEach((v,i)=>{if(v!==o)for(const edge of OBMERFurnitureDims.edges(fpts(v)))segs.push({edge,name:furnitureName22(v),kind:'furniture'})});
  const result=OBMERFurnitureDims.gaps(fpts(o),segs,[o.x,o.y]).map(d=>({...d,id:'furn:'+fs+':'+d.axis+':'+d.dir,kind:'furnitureGap',item:fs,value:Math.round(d.distance),fixed:!!o.fixed?.[d.axis?'y':'x']}));
  if(layerOn('plumbing')&&['bath','shower','wc','sink','washer','kitchen','radiator'].includes(o.k)){
   const center=[o.x,o.y],room=roomModel(s).rooms.find(r=>OBMERRooms.contains(r,center)),rows=engineeringRows(s).filter(r=>['cold','hot','drain'].includes(r.kind)&&(!room||OBMERRooms.contains(room,r.p)||[room.outer,...room.holes].some(ring=>OBMERFurnitureDims.edges(ring).some(([a,b])=>(OBMERDraft.project(r.p,a,b)?.d??Infinity)<=2))));rows.sort((a,b)=>Math.hypot(a.p[0]-o.x,a.p[1]-o.y)-Math.hypot(b.p[0]-o.x,b.p[1]-o.y));

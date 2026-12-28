@@ -61,7 +61,7 @@
   if(!ends)return {error:'Выберите соседнюю стену с общим торцом, без наложения.'};
   if(dot(sub(ends[1],ends[0]),a)<0)ends.reverse();
   const p=ends[0],q=ends[1],u=unit(p,q),L=dist(p,q),items=[];
-  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd,...rest] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);if(d<c&&rest[1])rest[1]={...rest[1],hinge:-rest[1].hinge,side:-rest[1].side};items.push([Math.max(0,Math.min(c,d)),wd,...rest])}}
+  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd,...rest] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);if(d<c){if(rest[1])rest[1]={...rest[1],hinge:-rest[1].hinge,side:-rest[1].side};if(rest[2]){const v=rest[2];rest[2]={...v,left:v.right,right:v.left,qLeft:v.qRight,qRight:v.qLeft};for(const k of Object.keys(rest[2]))if(rest[2][k]===undefined)delete rest[2][k]}}items.push([Math.max(0,Math.min(c,d)),wd,...rest])}}
   items.sort((a,b)=>a[0]-b[0]);if(items.some(([o,d],i)=>o+d>L+.001||(i&&o<items[i-1][0]+items[i-1][1]-.001)))return {error:'Объединение нарушит дверные проёмы.'};
   const out={...clone(w),a:p.slice(),b:q.slice(),o:items};if(w.services||v.services){out.services=[];for(const x of [w,v]){const k=unit(x.a,x.b);for(const e of x.services||[])out.services.push({...e,x:dot(sub(add(x.a,k,e.x),p),u),side:dot(k,u)<0?-e.side:e.side})}}delete out.w;return {wall:out};
  }
