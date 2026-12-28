@@ -1,0 +1,69 @@
+/* OBMER core: independent, millimetre-based geometry and validation. */
+(function(root){
+  'use strict';
+  const num=Number.isFinite, point=p=>Array.isArray(p)&&p.length===2&&p.every(v=>num(v)&&Math.abs(v)<=1e7);
+  const length=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+  const vector=(a,b)=>[b[0]-a[0],b[1]-a[1]],cross=(a,b)=>a[0]*b[1]-a[1]*b[0];
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const index=(v,n)=>clamp(Math.trunc(Number(v)||0),0,Math.max(0,n-1));
+  function fitScale(width,height,w,h){
+    const available=v=>Math.max(1,v-Math.min(150,v*.35));
+    return clamp(Math.min(available(width)/Math.max(1,w),available(height)/Math.max(1,h),.2),.001,.2);
+  }
+  function dimensionCuts(values,L){
+    const cuts=[0];for(const v of values.filter(num).sort((a,b)=>a-b)){
+      if(v>cuts[cuts.length-1]+1&&v<L-1)cuts.push(v);
+    }if(L>0)cuts.push(L);return cuts;
+  }
+  function validOpening(o,L,H,others=[]){
+    return [o.off,o.wd,o.ht,o.sill,L,H].every(num)&&o.off>=0&&o.wd>=200&&o.off+o.wd<=L+.001&&o.ht>0&&o.sill>=0&&o.sill+o.ht<=H&&others.every(q=>o.off+o.wd<=q.off+.001||q.off+q.wd<=o.off+.001);
+  }
+  function intersection(a,b,c,d){
+    const u=vector(a,b),v=vector(c,d),r=vector(a,c),den=cross(u,v);
+    if(Math.abs(den)<1e-8)return null;
+    const t=cross(r,v)/den,k=cross(r,u)/den;
+    return {t,k,p:[a[0]+u[0]*t,a[1]+u[1]*t]};
+  }
+  function crossesSegment(a,b,c,d){
+    const q=intersection(a,b,c,d);return !!q&&q.t>=-1e-6&&q.t<=1+1e-6&&q.k>1e-6&&q.k<1-1e-6;
+  }
+  function anchors(w,segments){
+    const u=vector(w.a,w.b);
+    return ['a','b'].map(key=>{
+      let best=null,dist=35;
+      for(const [a,b] of segments){const v=vector(a,b),l=length(a,b);if(l<1||Math.abs(cross(u,v))<length(w.a,w.b)*l*.1)continue;
+        const q=w[key],t=((q[0]-a[0])*v[0]+(q[1]-a[1])*v[1])/(l*l),p=[a[0]+clamp(t,0,1)*v[0],a[1]+clamp(t,0,1)*v[1]],d=length(q,p);
+        if(d<dist){dist=d;best=[a.slice(),b.slice()];}
+      }return best;
+    });
+  }
+  function keepAnchors(w,list){
+    const a=w.a.slice(),b=w.b.slice(),hits=list.map(seg=>seg&&intersection(a,b,...seg));
+    for(let i=0;i<2;i++){const q=hits[i];if(q&&q.k>=0&&q.k<=1)w[i?'b':'a']=q.p;}
+  }
+  function validPlanGeometry(s){
+    if(!Array.isArray(s.p)||!s.p.every(point)||s.closed&&s.p.length<3)return false;
+    const W=s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length]]);
+    for(let i=0;i<W.length;i++){
+      const [a,b]=W[i];if(length(a,b)<1)return false;
+      for(let j=i+2;j<W.length;j++){if(s.closed&&i===0&&j===W.length-1)continue;
+        const q=intersection(a,b,...W[j]);if(q&&q.t>=0&&q.t<=1&&q.k>=0&&q.k<=1)return false;}
+    }
+    for(const o of s.o||[]){const w=W[o.w];if(!w||!num(o.off)||!num(o.wd)||o.off<0||o.wd<=0||o.off+o.wd>length(...w)+1)return false;}
+    for(const w of s.x||[]){if(!point(w.a)||!point(w.b)||length(w.a,w.b)<50||!num(w.t)||w.t<=0)return false;
+      if((w.o||[]).some(([o,d])=>!num(o)||!num(d)||o<0||d<=0||o+d>length(w.a,w.b)+1))return false;
+    }return true;
+  }
+  // Existing backup format remains unchanged. Validate structure before activating.
+  const optionalArray=(v,check)=>v==null||Array.isArray(v)&&v.every(check);
+  const coords=o=>o&&point(o.a)&&point(o.b)&&num(o.t)&&o.t>0;
+  const opening=o=>o&&Number.isInteger(o.w)&&num(o.off)&&num(o.wd)&&o.wd>0&&o.off>=0&&['d','w'].includes(o.t)&&['ht','sill'].every(k=>o[k]==null||num(o[k]));
+  const furniture=o=>o&&typeof o.k==='string'&&/^[a-z]+$/.test(o.k)&&['x','y','w','d','h','r'].every(k=>num(o[k]))&&o.w>0&&o.d>0&&o.h>0;
+  const plan=s=>s&&Array.isArray(s.p)&&s.p.every(point)&&(!s.closed||s.p.length>=3)&&optionalArray(s.m,v=>v==null||typeof v==='boolean'||num(v))&&optionalArray(s.d,d=>Array.isArray(d)&&d.length===3&&d.every(num))&&optionalArray(s.o,o=>opening(o)&&o.w>=0&&o.w<(s.closed?s.p.length:s.p.length-1))&&optionalArray(s.x,w=>coords(w)&&optionalArray(w.o,o=>Array.isArray(o)&&o.length===2&&o.every(num)))&&optionalArray(s.f,furniture)&&optionalArray(s.e,e=>e&&Number.isInteger(e.w)&&num(e.x)&&num(e.y))&&optionalArray(s.tw,t=>t==null||num(t)&&t>=0)&&(s.h==null||num(s.h)&&s.h>0)&&(s.t==null||num(s.t)&&s.t>=0);
+  const photos=f=>f&&num(f.W)&&num(f.H)&&typeof f.img==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(f.img)&&Array.isArray(f.lines)&&f.lines.every(l=>Array.isArray(l)&&l.length===5&&l.slice(0,4).every(num));
+  function validDatabase(db){return !!(db&&Array.isArray(db.list)&&db.list.length&&db.list.every(p=>p&&Array.isArray(p.rooms)&&p.rooms.length&&p.rooms.every(r=>r&&plan(r.s))&&optionalArray(p.photos,photos)))}
+  function dxfAngle(dx,dy){let r=Math.atan2(-dy,dx)*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=180;return +r.toFixed(2)}
+  const api={fitScale,dimensionCuts,validOpening,intersection,crossesSegment,anchors,keepAnchors,validPlanGeometry,validDatabase,index,dxfAngle};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  root.OBMERCore=api;
+})(globalThis);
