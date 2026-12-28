@@ -105,7 +105,7 @@ $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
 if(layerOn('walls'))s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Нажмите на размер, чтобы изменить расстояние. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
-lockButton('olock',outerLock());lockButton('xlock',faceLock());if(xs>=0){const column=s.x[xs]?.kind==='column';for(const id of ['xd','xp','xdoor','xsplit','xmerge','xparallel'])$(id).hidden=column;}$('niche').hidden=!(s.closed&&sel>=0);drawDraftUI(msg);paintTools20();refreshRoomAnchors(zone);save()}
+lockButton('olock',outerLock());lockButton('xlock',faceLock());if(xs>=0){const column=s.x[xs]?.kind==='column';for(const id of ['xd','xp','xdoor','xsplit','xmerge','xparallel'])$(id).hidden=column;}$('niche').hidden=!(s.closed&&sel>=0);drawDraftUI(msg);paintTools20();syncDoorUI(msg);refreshRoomAnchors(zone);save()}
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
 if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
@@ -717,7 +717,7 @@ function askDim(dim){if(dim.kind==='innerLength'){const w=s.x[dim.wall];if(!w)re
 show(`<b>Расстояние</b><label for="dv">Новое значение, мм</label><input id="dv" type="number" inputmode="numeric" value="${dim.value}"><button data-s="${first}">Двигать ${names[0]} стену</button><button data-s="${first=='a'?'b':'a'}">Двигать ${names[1]} стену</button>`+(constraintFor(dim)?'<button id="dimlock">'+(OBMERLocks.has(s.locks,constraintFor(dim))?'Снять фиксацию':'Фиксировать размер')+'</button>':''));
 if(constraintFor(dim))$('dimlock').onclick=()=>{dlg.close();lockCurrent(constraintFor(dim))};
 dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=Math.round(+$('dv').value);if(!(v>0))return;const err=moveWall(dim,b.dataset.s,v);dlg.close();sel=xs=os=-1;fit();draw(err||'Стена передвинута. Кнопка ↶ вернёт назад.');if(err)alert(err)})}
-{const tap0=tap;tap=e=>{const p=xy(e);if(!xm&&!dm&&!draftAction){const l=labels.find(l=>p[0]>=l.box[0]-6&&p[0]<=l.box[2]+6&&p[1]>=l.box[1]-6&&p[1]<=l.box[3]+6);if(l){os=-1;return askDim(l.dim)}const i=layerOn('openings')?ohit(p):-1;if(i>=0)return opick(i);if(layerOn('openings')&&!tool20){const door=doorHit(p);if(door)return doorDialog(door)}}if(os>=0){os=-1;draw()}tap0(e)}}
+{const tap0=tap;tap=e=>{const p=xy(e);if(!xm&&!dm&&!draftAction){const l=labels.find(l=>p[0]>=l.box[0]-6&&p[0]<=l.box[2]+6&&p[1]>=l.box[1]-6&&p[1]<=l.box[3]+6);if(l){os=-1;return askDim(l.dim)}const i=layerOn('openings')?ohit(p):-1;if(i>=0)return opick(i);if(layerOn('openings')&&!tool20){const door=doorHit(p);if(door)return selectDoorForMove(door)}}if(os>=0){os=-1;draw()}tap0(e)}}
 const labelAt=p=>labels.find(l=>p[0]>=l.box[0]-6&&p[0]<=l.box[2]+6&&p[1]>=l.box[1]-6&&p[1]<=l.box[3]+6);
 let held=null;
 {const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
@@ -753,6 +753,7 @@ function drawDoorSwings(segs,label,css){
  g.save();g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();segs.push([a,b]);
  if(d.angle>0){g.lineWidth=1.1;g.setLineDash([4,3]);g.beginPath();g.arc(...a,d.cfg.leaf*z,start,start+d.sign*d.angle,d.sign<0);g.stroke();g.setLineDash([])}
  g.fillStyle=col;g.beginPath();g.arc(...a,2.5,0,Math.PI*2);g.fill();
+ if(doorRef(entry)===doorSelected){const m=doorMoveInfo(entry),p=scr(at(m.a,m.b,m.off)),q=scr(at(m.a,m.b,m.off+m.width));g.strokeStyle=css('--accent');g.lineWidth=3;g.beginPath();g.moveTo(...p);g.lineTo(...q);g.stroke();g.fillStyle=css('--accent');g.beginPath();g.arc((p[0]+q[0])/2,(p[1]+q[1])/2,5,0,Math.PI*2);g.fill()}
  if(d.cfg.clearance&&layerOn('dimensions')&&closest){const q=scr(closest.p);g.strokeStyle=col;g.setLineDash([3,3]);g.beginPath();g.moveTo(...b);g.lineTo(...q);g.stroke();g.setLineDash([]);segs.push([b,q]);
  const mid=d.tip.map((p,i)=>(p+closest.p[i])/2);label(Math.round(closest.d),[mid],col,0);}
  g.restore();
@@ -794,17 +795,40 @@ function doorPosition(m,wanted){
  const valid=options.filter(v=>v>=0&&v<=max&&cuts.every(([a,b])=>v<=a||v>=b));
  return valid.length?valid.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]:m.off;
 }
+let doorSelected=null,doorDrag=null;
+function doorRef(d){return d.outer?s.o[d.i]:s.x[d.i]?.o?.[d.j]}
+function selectedDoorEntry(){
+ if(!doorSelected||!layerOn('openings')||xm||dm||draftAction||tool20){doorSelected=null;return null}
+ const d=doorEntries().find(v=>doorRef(v)===doorSelected);if(!d)doorSelected=null;return d||null;
+}
+function selectDoorForMove(d,msg='Дверь выделена. Удерживайте и перетаскивайте вдоль стены.'){
+ doorSelected=doorRef(d);sel=xs=os=fs=dsel=-1;
+ if(d.outer){opick(d.i);$('hint').textContent=msg;return}
+ draw(msg);
+}
+function syncDoorUI(msg){
+ const d=selectedDoorEntry();$('doorMoveBar').hidden=!d||d.outer;
+ if(d&&!msg)$('hint').textContent='Удерживайте дверь и перетаскивайте вдоль стены.';
+}
+$('innerDoorOptions').onclick=()=>{const d=selectedDoorEntry();if(d)doorDialog(d)};
+$('doorDeselect').onclick=()=>{doorSelected=null;os=-1;draw()};
 function doorDragHit(p){
- let choice=null,best=13;
+ let choice=null,best=Infinity;
  for(const entry of doorEntries()){
-  const m=doorMoveInfo(entry),a=at(m.a,m.b,m.off),b=at(m.a,m.b,m.off+m.width),d=Math.min(near(a,b,p).d,near(entry.geom.pivot,entry.geom.tip,p).d);
-  if(d<best){best=d;choice={entry,m}}
+  const m=doorMoveInfo(entry),a=at(m.a,m.b,m.off),b=at(m.a,m.b,m.off+m.width),g=entry.geom,pivot=scr(g.pivot);
+  // A tap anywhere on the leaf, opening or swing arc can grab the door.
+  const v=[p[0]-pivot[0],p[1]-pivot[1]],r=Math.hypot(...v),base=Math.atan2(g.start[1],g.start[0]),ang=Math.atan2(v[1],v[0]),delta=((g.sign*(ang-base))%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  const arc=delta<=g.angle+.12?Math.abs(r-g.cfg.leaf*z):Infinity;
+  const d=Math.min(near(a,b,p).d,near(g.pivot,g.tip,p).d,arc);
+  const tolerance=doorRef(entry)===doorSelected?24:18;
+  if(d<=tolerance&&d<best){best=d;choice={entry,m}}
  }
  return choice;
 }
-let doorDrag=null;
 function installDoorDrag(){
- const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
+ const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel,oldTap=tap;
+ tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
+ c.oncontextmenu=e=>e.preventDefault();
  c.onpointerdown=e=>{
   const p=xy(e);
   if(doorDrag){ // A second finger changes to the normal pinch gesture.
@@ -820,17 +844,15 @@ function installDoorDrag(){
  c.onpointermove=e=>{
   const d=doorDrag;if(!d||d.id!==e.pointerId)return move(e);
   const p=xy(e),dx=p[0]-d.start[0],dy=p[1]-d.start[1],m=d.m,L=Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1]);d.last=p;
-  if(!d.saved&&Math.hypot(dx,dy)<5)return;
+  if(!d.saved&&Math.hypot(dx,dy)<3)return;
   const off=doorPosition(m,m.off+(dx*(m.b[0]-m.a[0])+dy*(m.b[1]-m.a[1]))/L/z);
   if(!d.saved&&off===m.off)return;
-  if(!d.saved){snapshot();d.saved=true;sel=xs=os=fs=dsel=-1}
+  if(!d.saved){snapshot();d.saved=true;doorSelected=doorRef(d.entry);sel=xs=fs=dsel=-1;if(!d.entry.outer||os!==d.entry.i)os=-1}
   m.set(off);draw('Дверь перемещается вдоль стены.'); 
  };
  c.onpointerup=e=>{
   const d=doorDrag;if(!d||d.id!==e.pointerId)return up(e);doorDrag=null;
-  if(d.saved){draw('Дверь перемещена.');return}
-  if(d.entry.outer){const q=doorMoveInfo(d.entry),p=xy(e);if(near(at(q.a,q.b,q.off),at(q.a,q.b,q.off+q.width),p).d<13)return opick(d.entry.i)}
-  return doorDialog(d.entry);
+  return selectDoorForMove(d.entry,d.saved?'Дверь перемещена. Можно перетащить ещё раз.':undefined);
  };
  c.onpointercancel=e=>{if(doorDrag?.id===e.pointerId){const d=doorDrag;doorDrag=null;if(d.saved)s=rollbackSnapshot();draw();return}cancel(e)};
 }
