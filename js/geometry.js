@@ -22,7 +22,7 @@ T.sort((x,y)=>x-y);for(let i=1;i<T.length;i++){if((T[i]-T[i-1])*l<1)continue;con
 if(inside(m[0]+nx,m[1]+ny)!=inside(m[0]-nx,m[1]-ny))out.set([p,q].map(v=>Math.round(v[0])+','+Math.round(v[1])).sort().join(';'),[p,q])}}
 return[...out.values()]}
 function solids(){const P=[];faces().forEach((w,i)=>{if(!w.t)return;let a=w.a,o=w.o0;for(const q of s.o.filter(q=>q.w==i).sort((x,y)=>x.off-y.off)){const p=at(w.a,w.b,q.off),e=at(w.a,w.b,q.off+q.wd);P.push([a,p,w.sh(p),o]);a=e;o=w.sh(e)}P.push([a,w.b,w.o1,o])});
-for(const w of s.x){const r=rect(w);let a=r[0],b=r[3];for(const x of doors(w)){const q=gap(w,x);P.push([a,q[0],q[3],b]);a=q[1];b=q[2]}P.push([a,r[1],r[2],b])}return P}
+return P.concat(partitionSolids())}
 function straighten(w,end){const m=w[end],o=w[end=='a'?'b':'a'],dx=Math.abs(m[0]-o[0]),dy=Math.abs(m[1]-o[1]);if(dy<dx*.2)m[1]=o[1];else if(dx<dy*.2)m[0]=o[0]}
 function attach(w,end){const e=w[end],o=w[end=='a'?'b':'a'],l=Math.hypot(e[0]-o[0],e[1]-o[1])||1,u=[(e[0]-o[0])/l,(e[1]-o[1])/l];let best=null;
 for(const[c,d]of walls().concat(s.x.filter(x=>x!=w).map(x=>[x.a,x.b]))){const vx=d[0]-c[0],vy=d[1]-c[1],cr=u[0]*vy-u[1]*vx;if(Math.abs(cr)<1)continue;
@@ -31,3 +31,74 @@ if(best!==null)w[end]=[o[0]+u[0]*best,o[1]+u[1]*best]}
 const tidy=(w,ends)=>{for(const e of ends){straighten(w,e);attach(w,e)}};
 // Keep the reference to the outer wall after dragging; dimensions are recalculated from this anchor.
 function refreshWallAnchor(w){const W=walls();let best=-1,dist=Infinity;for(let i=0;i<W.length;i++){const[a,b]=W[i],dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((w.a[0]-a[0])*dx+(w.a[1]-a[1])*dy)/ll)),px=a[0]+dx*t,py=a[1]+dy*t,d=Math.hypot(w.a[0]-px,w.a[1]-py);if(d<dist){dist=d;best=i}}w.w=dist<=180?best:undefined;}
+
+// Junctions use exact coincident axes. A corner is filled on its outer side without
+// moving measured endpoints or altering opening offsets (shared by Canvas, DXF and 3D).
+function junctionFills(X=s.x){
+ const out=[],eps=1;
+ for(let i=0;i<X.length;i++)for(let j=i+1;j<X.length;j++){
+  const w=X[i],v=X[j];
+  for(const a of ['a','b'])for(const b of ['a','b']){
+   const p=w[a],q=v[b];if(Math.hypot(p[0]-q[0],p[1]-q[1])>eps)continue;
+   const o=w[a==='a'?'b':'a'],r=v[b==='a'?'b':'a'],l=Math.hypot(o[0]-p[0],o[1]-p[1]),m=Math.hypot(r[0]-q[0],r[1]-q[1]);if(l<1||m<1)continue;
+   // Do not fill an actual door opening at either end.
+   const clear=(wall,end,L)=>!doors(wall).some(([off,wd])=>end==='a'?off<1:off+wd>L-1);
+   if(!clear(w,a,l)||!clear(v,b,m))continue;
+   const u=[(o[0]-p[0])/l,(o[1]-p[1])/l],t=[(r[0]-q[0])/m,(r[1]-q[1])/m],cross=u[0]*t[1]-u[1]*t[0];if(Math.abs(cross)<.05)continue;
+   const sign=Math.sign(cross),n=[u[1]*sign,-u[0]*sign],k=[-t[1]*sign,t[0]*sign];
+   const P=[p[0]+n[0]*w.t/2,p[1]+n[1]*w.t/2],Q=[q[0]+k[0]*v.t/2,q[1]+k[1]*v.t/2];
+   const hit=OBMERCore.intersection(P,[P[0]+u[0],P[1]+u[1]],Q,[Q[0]+t[0],Q[1]+t[1]]);
+   if(!hit||Math.hypot(hit.p[0]-p[0],hit.p[1]-p[1])>Math.max(w.t,v.t)*3)continue;
+   out.push([p.slice(),P,hit.p,Q]);
+  }
+ }
+ return out;
+}
+function partitionSolids(){
+ const P=[];
+ for(const w of s.x){const r=rect(w);let a=r[0],b=r[3];for(const x of doors(w)){const q=gap(w,x);P.push([a,q[0],q[3],b]);a=q[1];b=q[2]}P.push([a,r[1],r[2],b])}
+ return P.concat(junctionFills());
+}
+function wallSnapCandidates(w){
+ return walls().map(([a,b,i])=>({a,b,t:0,outer:i})).concat(s.x.filter(x=>x!==w).map(x=>({a:x.a,b:x.b,t:x.t,wall:x})));
+}
+// Endpoint has precedence over a projection near the end of another wall.
+// Tolerance is zoom-aware, while still snapping through the visible wall thickness.
+function closestWallSnap(point,w,limit=Math.max(25,Math.min(180,18/Math.max(.001,z)))){
+ let segment=null,node=null;
+ for(const v of wallSnapCandidates(w)){
+  const dx=v.b[0]-v.a[0],dy=v.b[1]-v.a[1],ll=dx*dx+dy*dy;if(ll<1)continue;
+  const t=Math.max(0,Math.min(1,((point[0]-v.a[0])*dx+(point[1]-v.a[1])*dy)/ll));
+  const q=[v.a[0]+t*dx,v.a[1]+t*dy],d=Math.hypot(q[0]-point[0],q[1]-point[1]),radius=limit+v.t/2;
+  if(d<=radius&&(!segment||d<segment.d))segment={p:q,d,v};
+  for(const end of ['a','b']){
+   const p=v[end],dist=Math.hypot(p[0]-point[0],p[1]-point[1]);
+   if(dist<=Math.min(radius,Math.max(80,v.t/2+30))&&(!node||dist<node.d))node={p:p.slice(),d:dist,v,end};
+  }
+ }
+ return node&&(!segment||node.d<=segment.d+Math.max(60,limit,node.v.t/2))?node:segment;
+}
+// Capture exact L/T connections before editing. The graph is derived from existing
+// geometry, so older saved plans require no new IDs or schema migration.
+function partitionLinks(w){
+ const links=[],dx=w.b[0]-w.a[0],dy=w.b[1]-w.a[1],ll=dx*dx+dy*dy;if(ll<1)return links;
+ for(const v of s.x)if(v!==w)for(const e of ['a','b']){
+  const p=v[e],t=((p[0]-w.a[0])*dx+(p[1]-w.a[1])*dy)/ll;
+  if(t<-.001||t>1.001)continue;
+  const q=[w.a[0]+t*dx,w.a[1]+t*dy];if(Math.hypot(q[0]-p[0],q[1]-p[1])>1)continue;
+  const atEnd=Math.hypot(p[0]-w.a[0],p[1]-w.a[1])<=1?'a':Math.hypot(p[0]-w.b[0],p[1]-w.b[1])<=1?'b':null;
+  links.push({v,e,t,atEnd,a:v.a.slice(),b:v.b.slice(),doors:(v.o||[]).map(d=>d.slice())});
+ }
+ return links;
+}
+function followPartitionLinks(w,links){
+ for(const l of links){
+  if(l.atEnd){l.v[l.e]=w[l.atEnd].slice();continue}
+  const hit=OBMERCore.intersection(l.a,l.b,w.a,w.b);
+  l.v[l.e]=hit&&hit.k>=0&&hit.k<=1?hit.p:at(w.a,w.b,Math.max(0,Math.min(1,l.t))*Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]));
+ }
+}
+function slidingAnchors(w){
+ const segments=walls().map(([a,b])=>[a,b]).concat(s.x.filter(v=>v!==w).filter(v=>!['a','b'].some(e=>['a','b'].some(f=>Math.hypot(w[e][0]-v[f][0],w[e][1]-v[f][1])<=1))).map(v=>[v.a,v.b]));
+ return OBMERCore.anchors(w,segments);
+}
