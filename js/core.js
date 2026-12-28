@@ -57,11 +57,12 @@
   // Existing backup format remains unchanged. Validate structure before activating.
   const optionalArray=(v,check)=>v==null||Array.isArray(v)&&v.every(check);
   const coords=o=>o&&point(o.a)&&point(o.b)&&num(o.t)&&o.t>0;
-  const opening=o=>o&&Number.isInteger(o.w)&&num(o.off)&&num(o.wd)&&o.wd>0&&o.off>=0&&['d','w'].includes(o.t)&&['ht','sill'].every(k=>o[k]==null||num(o[k]));
+  const swing=v=>v==null||(typeof v==='object'&&!Array.isArray(v)&&[1,-1].includes(v.hinge)&&[1,-1].includes(v.side)&&num(v.angle)&&v.angle>=0&&v.angle<=180&&(v.leaf==null||num(v.leaf)&&v.leaf>0)&&(v.clearance==null||typeof v.clearance==='boolean'));
+  const opening=o=>o&&Number.isInteger(o.w)&&num(o.off)&&num(o.wd)&&o.wd>0&&o.off>=0&&['d','w'].includes(o.t)&&['ht','sill'].every(k=>o[k]==null||num(o[k]))&&swing(o.swing);
   const furniture=o=>o&&typeof o.k==='string'&&/^[a-z]+$/.test(o.k)&&['x','y','w','d','h','r'].every(k=>num(o[k]))&&o.w>0&&o.d>0&&o.h>0;
   const ceiling=z=>z&&Array.isArray(z.p)&&z.p.length>=3&&z.p.length<=24&&z.p.every(point)&&num(z.h)&&z.h>=100&&z.h<=20000;
   const service=e=>e&&point(e.p)&&num(e.h)&&e.h>=0&&e.h<=20000&&typeof e.kind==='string';
-  const plan=s=>s&&Array.isArray(s.p)&&s.p.every(point)&&(!s.closed||s.p.length>=3)&&optionalArray(s.m,v=>v==null||typeof v==='boolean'||num(v))&&optionalArray(s.d,d=>Array.isArray(d)&&d.length===3&&d.every(num))&&optionalArray(s.o,o=>opening(o)&&o.w>=0&&o.w<(s.closed?s.p.length:s.p.length-1))&&optionalArray(s.x,w=>coords(w)&&optionalArray(w.o,o=>Array.isArray(o)&&(o.length===2||o.length===3)&&o.every(num)&&(o.length===2||o[2]>0)))&&optionalArray(s.ceilings,ceiling)&&(s.ceilings?.length??0)<=24&&optionalArray(s.services,service)&&optionalArray(s.f,furniture)&&optionalArray(s.e,e=>e&&Number.isInteger(e.w)&&num(e.x)&&num(e.y))&&optionalArray(s.tw,t=>t==null||num(t)&&t>=0)&&(s.h==null||num(s.h)&&s.h>0)&&(s.t==null||num(s.t)&&s.t>=0);
+  const plan=s=>s&&Array.isArray(s.p)&&s.p.every(point)&&(!s.closed||s.p.length>=3)&&optionalArray(s.m,v=>v==null||typeof v==='boolean'||num(v))&&optionalArray(s.d,d=>Array.isArray(d)&&d.length===3&&d.every(num))&&optionalArray(s.o,o=>opening(o)&&o.w>=0&&o.w<(s.closed?s.p.length:s.p.length-1))&&optionalArray(s.x,w=>coords(w)&&optionalArray(w.o,o=>Array.isArray(o)&&(o.length===2||o.length===3||o.length===4)&&o.slice(0,2).every(num)&&(o.length===2||num(o[2])&&o[2]>0)&&(o.length<4||swing(o[3]))))&&optionalArray(s.ceilings,ceiling)&&(s.ceilings?.length??0)<=24&&optionalArray(s.services,service)&&optionalArray(s.f,furniture)&&optionalArray(s.e,e=>e&&Number.isInteger(e.w)&&num(e.x)&&num(e.y))&&optionalArray(s.tw,t=>t==null||num(t)&&t>=0)&&(s.h==null||num(s.h)&&s.h>0)&&(s.t==null||num(s.t)&&s.t>=0);
   const photos=f=>f&&num(f.W)&&num(f.H)&&typeof f.img==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(f.img)&&Array.isArray(f.lines)&&f.lines.every(l=>Array.isArray(l)&&l.length===5&&l.slice(0,4).every(num));
   function validDatabase(db){return !!(db&&Array.isArray(db.list)&&db.list.length&&db.list.every(p=>p&&Array.isArray(p.rooms)&&p.rooms.length&&p.rooms.every(r=>r&&plan(r.s))&&optionalArray(p.photos,photos)))}
   function dxfAngle(dx,dy){let r=Math.atan2(-dy,dx)*180/Math.PI;if(r>90)r-=180;if(r<=-90)r+=180;return +r.toFixed(2)}
@@ -69,3 +70,4 @@
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.OBMERCore=api;
 })(globalThis);
+

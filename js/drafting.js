@@ -60,9 +60,10 @@
   if(!ends)return {error:'Выберите соседнюю стену с общим торцом, без наложения.'};
   if(dot(sub(ends[1],ends[0]),a)<0)ends.reverse();
   const p=ends[0],q=ends[1],u=unit(p,q),L=dist(p,q),items=[];
-  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd,...rest] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);items.push([Math.max(0,Math.min(c,d)),wd,...rest])}}
+  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd,...rest] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);if(d<c&&rest[1])rest[1]={...rest[1],hinge:-rest[1].hinge,side:-rest[1].side};items.push([Math.max(0,Math.min(c,d)),wd,...rest])}}
   items.sort((a,b)=>a[0]-b[0]);if(items.some(([o,d],i)=>o+d>L+.001||(i&&o<items[i-1][0]+items[i-1][1]-.001)))return {error:'Объединение нарушит дверные проёмы.'};
   const out={...clone(w),a:p.slice(),b:q.slice(),o:items};delete out.w;return {wall:out};
  }
  const api={direction,project,snap,point,split,merge};if(typeof module!=='undefined')module.exports=api;else root.OBMERDraft=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+
