@@ -533,7 +533,7 @@ function report(){dlg.close();const j0=db.j,root=document.documentElement,theme=
  if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
 // 3D view: walls are prisms built from the plan, drawn back to front.
-let yaw=.6,pitch=.9,zoom3=1,low=false,transparent3=false,showCeiling3=false,isolateRoom3=-1;const pts3=new Map();
+let yaw=.6,pitch=.9,zoom3=1,pan3X=0,pan3Y=0,low=false,transparent3=false,showCeiling3=false,isolateRoom3=-1;const pts3=new Map();
 function openingModel(q,z,top,door,add){
  const L=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),T=Math.hypot(q[3][0]-q[0][0],q[3][1]-q[0][1]);if(L<100||top-z<100||T<1)return;
  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),point=(u,v)=>mix(mix(q[0],q[1],u),mix(q[3],q[2],u),v),box=(u0,u1,v0,v1)=>[point(u0,v0),point(u1,v0),point(u1,v1),point(u0,v1)],k=Math.min(.18,45/L),d=Math.min(.45,25/T),bar=[232,229,220],mid=box(0,1,.5-d,.5+d);
@@ -552,7 +552,7 @@ function draw3(){const cv=$('c3');if(glUnavailable)return;const gl=gl3||(gl3=ini
 const model=roomModel(s),isolated=model.rooms.find(r=>r.index===isolateRoom3),all=isolated?isolated.outer:s.p.concat(s.x.flatMap(w=>[w.a,w.b]),(s.f||[]).flatMap(f=>fpts(f)));if(all.length<2)return;
 const X=all.map(p=>p[0]),Y=all.map(p=>p[1]),cx=(Math.min(...X)+Math.max(...X))/2,cy=(Math.min(...Y)+Math.max(...Y))/2,size=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))+Math.max(s.h,...model.rooms.map(r=>r.maxHeight));
 const k=Math.min(W,H)/size*.95*zoom3,co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
-const rot=(x,y)=>[x*co-y*si,x*si+y*co],pr=(p,z)=>{const[x,y]=rot(p[0]-cx,p[1]-cy);return{x:W/2+x*k,y:H/2+(y*sp-(z-s.h/3)*cp)*k,d:y*cp+z*sp}};
+const rot=(x,y)=>[x*co-y*si,x*si+y*co],pr=(p,z)=>{const[x,y]=rot(p[0]-cx,p[1]-cy);return{x:W/2+pan3X+x*k,y:H/2+pan3Y+(y*sp-(z-s.h/3)*cp)*k,d:y*cp+z*sp}};
 const list=[],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 for(const b of prisms().filter(b=>prismVisible(b,isolated))){const[a0,a1,a2,a3]=b.q,n=Math.max(1,Math.ceil(Math.hypot(a1[0]-a0[0],a1[1]-a0[1])/500));
 for(let i=0;i<n;i++){const q=[mix(a0,a1,i/n),mix(a0,a1,(i+1)/n),mix(a3,a2,(i+1)/n),mix(a3,a2,i/n)];
@@ -582,17 +582,36 @@ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFun
 function ears(poly){const p=[...poly],out=[],cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),sg=Math.sign(p.reduce((t,a,i)=>{const b=p[(i+1)%p.length];return t+a[0]*b[1]-b[0]*a[1]},0))||1;
 for(let guard=0;p.length>2&&guard<500;guard++){const n=p.length;let found=false;for(let i=0;i<n&&!found;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n];if(cr(a,b,c)*sg<=0)continue;
 if(p.some(q=>q!==a&&q!==b&&q!==c&&cr(a,b,q)*sg>=0&&cr(b,c,q)*sg>=0&&cr(c,a,q)*sg>=0))continue;out.push([a,b,c]);p.splice(i,1);found=true}if(!found)p.splice(0,1)}return out}
-$('d3').onclick=()=>{tool20=null;draftAction=null;xm=null;draw();if(s.p.length<2&&!s.x.length)return draw('Сначала начертите стены.');$('v3').hidden=false;yaw=.6;pitch=.9;zoom3=1;isolateRoom3=-1;$('isolate3').innerHTML='<option value="-1">Весь план</option>'+roomModel(s).rooms.map(r=>'<option value="'+r.index+'">'+esc(r.name)+'</option>').join('');$('isolate3').value='-1';draw3()};
+$('d3').onclick=()=>{tool20=null;draftAction=null;xm=null;draw();if(s.p.length<2&&!s.x.length)return draw('Сначала начертите стены.');$('v3').hidden=false;resetCamera3();isolateRoom3=-1;$('isolate3').innerHTML='<option value="-1">Весь план</option>'+roomModel(s).rooms.map(r=>'<option value="'+r.index+'">'+esc(r.name)+'</option>').join('');$('isolate3').value='-1';draw3()};
 $('close3').onclick=()=>{$('v3').hidden=true;pts3.clear()};
-$('top3').onclick=()=>{yaw=0;pitch=Math.PI/2;draw3()};$('trans3').onclick=()=>{transparent3=!transparent3;$('trans3').textContent=transparent3?'Плотные стены':'Прозрачные стены';draw3()};$('ceil3').onclick=()=>{showCeiling3=!showCeiling3;$('ceil3').textContent=showCeiling3?'Скрыть потолки':'Потолки';draw3()};$('isolate3').onchange=()=>{isolateRoom3=Number($('isolate3').value);draw3()};
+$('top3').onclick=()=>{yaw=0;pitch=Math.PI/2;draw3()};$('reset3').onclick=()=>{resetCamera3();draw3()};$('trans3').onclick=()=>{transparent3=!transparent3;$('trans3').textContent=transparent3?'Плотные стены':'Прозрачные стены';draw3()};$('ceil3').onclick=()=>{showCeiling3=!showCeiling3;$('ceil3').textContent=showCeiling3?'Скрыть потолки':'Потолки';draw3()};$('isolate3').onchange=()=>{isolateRoom3=Number($('isolate3').value);pan3X=pan3Y=0;zoom3=1;draw3()};
 $('low3').onclick=()=>{low=!low;$('low3').textContent=low?'Полные стены':'Срезать стены';draw3()};
-{const cv=$('c3'),dist=()=>{const[a,b]=[...pts3.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1},clamp=v=>Math.max(.3,Math.min(6,v));
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts3.set(e.pointerId,[e.clientX,e.clientY])};
-cv.onpointermove=e=>{const o=pts3.get(e.pointerId);if(!o)return;const before=pts3.size>1?dist():0;pts3.set(e.pointerId,[e.clientX,e.clientY]);
-if(before)zoom3=clamp(zoom3*dist()/before);else{yaw+=(e.clientX-o[0])*.01;pitch=Math.max(.2,Math.min(1.5,pitch+(e.clientY-o[1])*.008))}draw3()};
-cv.onpointerup=cv.onpointercancel=e=>pts3.delete(e.pointerId);
-cv.onwheel=e=>{e.preventDefault();zoom3=clamp(zoom3*(e.deltaY<0?1.15:1/1.15));draw3()};
-new ResizeObserver(()=>{if(!$('v3').hidden)draw3()}).observe(cv)}
+// Screen-space camera: orbit, pan and pinch/twist share the same transform.
+// The point on the horizontal reference plane under the gesture stays anchored
+// to the midpoint, even while the zoom and azimuth change together.
+const clampZoom3=v=>Math.max(.15,Math.min(12,v));
+function resetCamera3(){yaw=.6;pitch=.9;zoom3=1;pan3X=pan3Y=0;pts3.clear()}
+function cameraGesture3(view,from,to,ratio,turn,W,H){
+ const zoom=clampZoom3(view.zoom*ratio),scale=zoom/view.zoom,dyaw=Math.atan2(Math.sin(turn),Math.cos(turn)),sinPitch=Math.max(.1,Math.sin(view.pitch)),co=Math.cos(dyaw),si=Math.sin(dyaw);
+ const x=from[0]-W/2-view.x,y=(from[1]-H/2-view.y)/sinPitch;
+ return {yaw:Math.atan2(Math.sin(view.yaw+dyaw),Math.cos(view.yaw+dyaw)),pitch:view.pitch,zoom,x:to[0]-W/2-scale*(x*co-y*si),y:to[1]-H/2-scale*(x*si+y*co)*sinPitch};
+}
+function applyCameraGesture3(from,to,ratio,turn,W,H){
+ const q=cameraGesture3({yaw,pitch,zoom:zoom3,x:pan3X,y:pan3Y},from,to,ratio,turn,W,H);yaw=q.yaw;pitch=q.pitch;zoom3=q.zoom;pan3X=q.x;pan3Y=q.y;
+}
+{const cv=$('c3'),point=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]},pair=()=>{const [a,b]=[...pts3.values()];if(!b)return null;return {mid:[(a[0]+b[0])/2,(a[1]+b[1])/2],dist:Math.hypot(b[0]-a[0],b[1]-a[1]),angle:Math.atan2(b[1]-a[1],b[0]-a[0])}};
+ let frame3=false;
+ const redraw=()=>{if(frame3)return;if(typeof requestAnimationFrame!=='function'){draw3();return}frame3=true;requestAnimationFrame(()=>{frame3=false;if(!$('v3').hidden)draw3()})};
+ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts3.set(e.pointerId,point(e));};
+ cv.onpointermove=e=>{const old=pts3.get(e.pointerId);if(!old)return;const p=point(e),before=pair();pts3.set(e.pointerId,p);
+  if(before){const after=pair();if(before.dist>=6&&after.dist>=6)applyCameraGesture3(before.mid,after.mid,after.dist/before.dist,after.angle-before.angle,cv.clientWidth,cv.clientHeight);else {pan3X+=after.mid[0]-before.mid[0];pan3Y+=after.mid[1]-before.mid[1]}}
+  else {yaw=Math.atan2(Math.sin(yaw+(p[0]-old[0])*.01),Math.cos(yaw+(p[0]-old[0])*.01));pitch=Math.max(.15,Math.min(Math.PI/2,pitch+(p[1]-old[1])*.008))}
+  redraw();
+ };
+ cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=e=>pts3.delete(e.pointerId);
+ cv.onwheel=e=>{e.preventDefault();const p=point(e);applyCameraGesture3(p,p,e.deltaY<0?1.15:1/1.15,0,cv.clientWidth,cv.clientHeight);redraw()};
+ cv.oncontextmenu=e=>e.preventDefault();
+ new ResizeObserver(()=>{if(!$('v3').hidden)draw3()}).observe(cv)}
 // Furniture and plumbing: simple blocks {k,x,y,w,d,h,r} stored with the plan.
 const FURN={kitchen:['Кухня',2400,600,850],stove:['Плита',600,600,850],fridge:['Холодильник',600,650,1900],bath:['Ванна',1700,750,600],shower:['Душ',900,900,200],wc:['Унитаз',360,650,750],sink:['Раковина',600,450,850],washer:['Стиральная',600,500,850],bed:['Кровать',1600,2000,500],sofa:['Диван',2000,900,800],table:['Стол',1200,800,750],chair:['Стул',450,450,900],wardrobe:['Шкаф',1500,600,2200],desk:['Письменный стол',1200,600,750],dresser:['Комод',900,450,850],radiator:['Радиатор',1000,120,600]};
 let fs=-1,fdrag=null;
