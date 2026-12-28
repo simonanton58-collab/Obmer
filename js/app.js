@@ -299,12 +299,20 @@ function paintRoomLabels(rooms,dimensionBoxes){
  const hits=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
  for(const r of rooms){
   const maxWidth=Math.min(160,r.clearance*z*1.65);if(maxWidth<32||r.clearance*z<17)continue;
-  const [x,y]=scr(r.seed),value=r.area.toFixed(2)+' м²';let name=r.name;
+  const value=r.area.toFixed(2)+' м²';let name=r.name;
   while(name.length>2&&g.measureText(name).width>maxWidth-10)name=name.slice(0,-2)+'…';
   let width=Math.max(g.measureText(name).width,g.measureText(value).width)+10,height=32;
   if(width>maxWidth)continue;
-  const b=[x-width/2,y-height/2,x+width/2,y+height/2];
-  if(b[0]<0||b[1]<0||b[2]>c.clientWidth||b[3]>c.clientHeight||dimensionBoxes.some(q=>hits(b,q)))continue;
+  const seed=scr(r.seed),positions=[seed,...r.samples.map(scr)];
+  for(const d of [15,30,45,60,90])for(const [dx,dy] of [[0,d],[0,-d],[d,0],[-d,0],[d,d],[-d,d],[d,-d],[-d,-d]])positions.push([seed[0]+dx,seed[1]+dy]);
+  let spot=null;
+  for(const [x,y] of positions){const b=[x-width/2,y-height/2,x+width/2,y+height/2];
+   if(b[0]<0||b[1]<0||b[2]>c.clientWidth||b[3]>c.clientHeight||dimensionBoxes.some(q=>hits(b,q)))continue;
+   const corners=[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[x,y]];
+   if(!corners.every(p=>OBMERRooms.contains(r,[(p[0]-ox)/z,(p[1]-oy)/z])))continue;
+   spot={x,y,b};break;
+  }
+  if(!spot)continue;const {x,y,b}=spot;
   g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--panel');g.globalAlpha=.92;g.fillRect(b[0],b[1],width,height);g.globalAlpha=1;
   g.strokeStyle=r.color;g.lineWidth=1;g.strokeRect(b[0],b[1],width,height);g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ink');g.fillText(name,x,y-7);g.fillText(value,x,y+7);
   dimensionBoxes.push(b);roomLabelHits.push({x:b[0],y:b[1],w:width,h:height,index:r.index});
