@@ -549,16 +549,23 @@ for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=a
 openingModel(q,z,top,o.t==='d',add)}
 for(const w of s.x)for(const d of doors(w)){const q=gap(w,d),h=Math.min(d[2]??2100,s.h);add(q,h,H,'wall');openingModel(q,0,h,true,add)}
 for(const o of s.f||[])for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0,z1,col[3]?'glass':'furn',col);return out}
+let wallEdgesCache3={key:null,edges:[]};
+function wallFeatureEdges3(items){
+ const walls=items.filter(b=>b.kind==='wall'),key=JSON.stringify(walls.map(b=>[b.q,b.z0,b.z1]));
+ if(key!==wallEdgesCache3.key)wallEdgesCache3={key,edges:OBMERWallEdges3.build(walls,union)};
+ return wallEdgesCache3.edges;
+}
 function draw3(){const cv=$('c3');if(glUnavailable)return;const gl=gl3||(gl3=initGl(cv));if(!gl){glUnavailable=true;$('v3').hidden=true;return draw('3D недоступно: браузер не поддерживает WebGL.');}const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 const model=roomModel(s),isolated=model.rooms.find(r=>r.index===isolateRoom3),all=isolated?isolated.outer:s.p.concat(s.x.flatMap(w=>[w.a,w.b]),(s.f||[]).flatMap(f=>fpts(f)));if(all.length<2)return;
 const X=all.map(p=>p[0]),Y=all.map(p=>p[1]),cx=(Math.min(...X)+Math.max(...X))/2,cy=(Math.min(...Y)+Math.max(...Y))/2,size=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))+Math.max(s.h,...model.rooms.map(r=>r.maxHeight));
 const k=Math.min(W,H)/size*.95*zoom3,co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
 const rot=(x,y)=>[x*co-y*si,x*si+y*co],pr=(p,z)=>{const[x,y]=rot(p[0]-cx,p[1]-cy);return{x:W/2+pan3X+x*k,y:H/2+pan3Y+(y*sp-(z-s.h/3)*cp)*k,d:y*cp+z*sp}};
 const list=[],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
-for(const b of prisms().filter(b=>prismVisible(b,isolated))){const[a0,a1,a2,a3]=b.q,n=Math.max(1,Math.ceil(Math.hypot(a1[0]-a0[0],a1[1]-a0[1])/500));
+const visiblePrisms=prisms().filter(b=>prismVisible(b,isolated));
+for(const b of visiblePrisms){const[a0,a1,a2,a3]=b.q,n=Math.max(1,Math.ceil(Math.hypot(a1[0]-a0[0],a1[1]-a0[1])/500));
 for(let i=0;i<n;i++){const q=[mix(a0,a1,i/n),mix(a0,a1,(i+1)/n),mix(a3,a2,(i+1)/n),mix(a3,a2,i/n)];
 const area=q.reduce((t,p,j)=>{const r=q[(j+1)%4];return t+p[0]*r[1]-r[0]*p[1]},0),sg=area<0?-1:1;
-const face=(v,fill,line)=>list.push({v,fill,line});
+const face=(v,fill,line)=>list.push({v,fill,line:b.kind==='wall'?[]:line});
 const tint=f=>`rgb(${b.col.map(x=>Math.min(255,Math.round(x*f))).join(',')})`;
 q.forEach((p,j)=>{if(b.kind=='glass'&&j!=0)return;if((j==1&&i<n-1)||(j==3&&i>0))return;const r=q[(j+1)%4],l=Math.hypot(r[0]-p[0],r[1]-p[1]);if(l<1)return;
 let nv=[(r[1]-p[1])/l*sg,-(r[0]-p[0])/l*sg];let[nx,ny]=rot(nv[0],nv[1]);if(ny<0){if(b.kind!='glass')return;ny=-ny;nx=-nx}
@@ -571,6 +578,8 @@ if(s.closed){const rooms=isolated?[isolated]:model.rooms;if(rooms.length){for(co
 list.sort((a,b)=>a.v.reduce((t,v)=>t+v.d/a.v.length,0)-b.v.reduce((t,v)=>t+v.d/b.v.length,0));
 for(const f of list){const col=rgba(f.fill),to=col[3]<1?glass:solid;for(let i=2;i<f.v.length;i++)for(const p of[f.v[0],f.v[i-1],f.v[i]])vert(to,p,col);
 if(col[3]===1)for(const[i,j]of f.line||[])for(const p of[f.v[i],f.v[j]])vert(edges,p,[.2,.26,.31,1],12)}
+// Draw the physical contours only; furniture keeps its original detailing.
+if(!transparent3)for(const edge of wallFeatureEdges3(visiblePrisms))for(const p of edge)vert(edges,pr(p,p[2]),[.2,.26,.31,1],1.5);
 const put=(data,mode)=>{gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STREAM_DRAW);gl.drawArrays(mode,0,data.length/7)};
 gl.depthMask(true);put(solid,gl.TRIANGLES);put(edges,gl.LINES);gl.depthMask(false);put(glass,gl.TRIANGLES);gl.depthMask(true)}
 let gl3=null,glUnavailable=false;
