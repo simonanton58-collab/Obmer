@@ -19,7 +19,8 @@ function planPrintSvg(options){
   for(const c of s.ceilings||[]){poly(c.p,'none','#b58c40');label(c.p[0],'H '+c.h,'#9b731b')}
   for(const d of [...allDimensionDefs(),...(options.engineering!==false?engineeringDims():[])]){const q=dimLayout(d),dx=q.b[0]-q.a[0],dy=q.b[1]-q.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*nominal,dx/l*nominal];line(q.ea,q.a,'#727a82',.6);line(q.eb,q.b,'#727a82',.6);line(q.a,q.b,'#727a82',.7);for(const p of [q.a,q.b])line([p[0]-n[0],p[1]-n[1]],[p[0]+n[0],p[1]+n[1]],'#727a82',.8);let a=Math.atan2(dy,dx)*180/Math.PI;if(a>90)a-=180;if(a< -90)a+=180;label(q.mid,d.value,'#333',a,2.4)}
   if(options.engineering!==false)for(const rows of serviceGroups(engineeringRows(s))){const r=rows[0],p=r.p,spec=serviceSpec(r),c=spec[2]==='electrical'?'#a06b00':'#247fa9',h=nominal*1.5;add([p[0]-h,p[1]-h],[p[0]+h,p[1]+h]);parts.push(spec[2]==='plumbing'?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>':'<rect x="'+(p[0]-h)+'" y="'+(p[1]-h)+'" width="'+2*h+'" height="'+2*h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>');label([p[0],p[1]+h*.45],spec[1]+(rows.length>1?'×'+rows.length:''),c,0,1.8)}
-  if(options.photos!==false)for(const {f,i} of linkedPhotos()){const p=f.link.p,a=f.link.angle,q=[p[0]+nominal*5*Math.cos(a),p[1]+nominal*5*Math.sin(a)];line(p,q,'#7254c7',2);label(p,'Ф'+(i+1),'#7254c7')}
+  for(const [a,b,i] of walls())label([(a[0]+b[0])/2,(a[1]+b[1])/2],wallCode(i),'#35465b',0,2.4);
+  for(const [i,w] of s.x.entries())if(w.kind!=='column')label([(w.a[0]+w.b[0])/2,(w.a[1]+w.b[1])/2],wallCode(i,true),'#35465b',0,2.4);
  }finally{z=oldZ}
  if(!pts.length)return '<p>План пуст.</p>';
  const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),pad=nominal*3,x=Math.min(...X)-pad,y=Math.min(...Y)-pad,w=Math.max(...X)-x+pad,h=Math.max(...Y)-y+pad;

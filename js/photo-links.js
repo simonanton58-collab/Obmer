@@ -1,19 +1,41 @@
-/* Photo location is stored in plan coordinates, independently of wall numbering. */
-function linkedPhotos(){const id=P().rooms[db.j].id;return id?(P().photos||[]).map((f,i)=>({f,i})).filter(({f})=>f.link?.plan===id&&Array.isArray(f.link.p)&&f.link.p.every(Number.isFinite)&&Number.isFinite(f.link.angle)):[]}
-function placePhotoLink(raw){
- const t=tool20,f=P().photos?.[t.index];if(!f){tool20=null;return draw()}
- if(!t.point){
-  let nearest=null;for(const w of engineeringFaces()){const u=Math.max(0,Math.min(w.L,(raw[0]-w.a[0])*w.u[0]+(raw[1]-w.a[1])*w.u[1])),p=at(w.a,w.b,u),d=len(p,raw);if(d<=Math.min(250,18/z)&&(!nearest||d<nearest.d))nearest={d,p,w}}
-  t.point=nearest?nearest.p:raw;t.wall=nearest?(nearest.w.location==='inner'?'Перегородка ':'Стена ')+(nearest.w.wall+1)+(nearest.w.location==='inner'?' · грань '+(nearest.w.side===1?1:2):''):'';
-  return draw('Укажите направление съёмки вторым касанием.');
- }
- if(len(t.point,raw)<1)return draw('Укажите направление чуть дальше.');
- const r=P().rooms[db.j];r.id||=('plan-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10));
- f.link={plan:r.id,p:t.point.map(Math.round),angle:Math.atan2(raw[1]-t.point[1],raw[0]-t.point[0]),wall:t.wall};tool20=null;save();draw('Фото привязано к плану.'); 
+/* Photos belong to a wall identity, not to a camera point or an angle. */
+const newWallId=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+function ensureWallIds(plan=s){
+ const count=Math.max(0,plan.p.length-(plan.closed?0:1));plan.wallIds=Array.isArray(plan.wallIds)?plan.wallIds:[];plan.wallIds.length=count;
+ for(let i=0;i<count;i++)if(!plan.wallIds[i])plan.wallIds[i]=newWallId();
+ for(const w of plan.x||[])if(w.kind!=='column'&&!w.wallId)w.wallId=newWallId();
 }
-function paintPhotoMarkers(){
- if(!layerOn('photos'))return;g.save();g.font='11px system-ui';g.textAlign='center';g.textBaseline='middle';
- for(const {f,i} of linkedPhotos()){const [x,y]=scr(f.link.p),a=f.link.angle;g.strokeStyle='#7254c7';g.fillStyle='#7254c7';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*25,y+Math.sin(a)*25);g.stroke();g.beginPath();g.moveTo(x+25*Math.cos(a),y+25*Math.sin(a));g.lineTo(x+16*Math.cos(a-.35),y+16*Math.sin(a-.35));g.lineTo(x+16*Math.cos(a+.35),y+16*Math.sin(a+.35));g.closePath();g.fill();g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.fillText(String(i+1),x,y)}
- if(tool20?.mode==='photo'&&tool20.point){const [x,y]=scr(tool20.point);g.strokeStyle='#7254c7';g.beginPath();g.arc(x,y,10,0,Math.PI*2);g.stroke()}g.restore()
+function wallCode(i,inner=false){return (inner?'ПРС':'СТ')+(i+1)}
+function wallTitle(i,inner=false,side=1){return wallCode(i,inner)+' · '+(inner?'Перегородка '+(i+1)+' · грань '+(side===1?1:2):'Стена '+(i+1))}
+function wallPhotoRef(i,inner=false,side=1){
+ ensureWallIds();const r=P().rooms[db.j],id=inner?s.x[i]?.wallId:s.wallIds[i];if(!id)return null;r.id||='plan-'+newWallId();return {plan:r.id,wallId:id,inner,side:inner?side:1};
 }
-function hitPhotoMarker(p){if(!layerOn('photos'))return false;const hit=linkedPhotos().find(({f})=>len(scr(f.link.p),p)<12);if(!hit)return false;photo(hit.i);return true}
+function resolvePhotoWall(f){
+ const link=f.link;if(!link?.wallId)return null;const r=P().rooms.find(r=>r.id===link.plan);if(!r)return null;
+ const plan=r.s,i=link.inner?(plan.x||[]).findIndex(w=>w.wallId===link.wallId):(plan.wallIds||[]).indexOf(link.wallId);
+ if(i<0||(!link.inner&&i>=plan.p.length-(plan.closed?0:1)))return null;return {r,i,inner:!!link.inner,side:link.inner&&link.side===-1?-1:1};
+}
+function photosForWall(i,inner=false,side=1){
+ const r=P().rooms[db.j];return (P().photos||[]).map((f,i)=>({f,i})).filter(({f})=>{const a=resolvePhotoWall(f);return a&&a.r===r&&a.i===i&&a.inner===inner&&a.side===(inner?side:1)});
+}
+function choosePhotoWall(k){
+ const entries=elevationEntries();show('<b>К какой стене привязать фото?</b><p>'+esc(P().rooms[db.j].name)+'</p>'+entries.map((e,j)=>'<button data-photo-wall="'+j+'">'+esc(e.name)+'</button>').join('')+'<button id="photoWallBack">Назад</button>');
+ $('photoWallBack').onclick=()=>photo(k);dlg.querySelectorAll('[data-photo-wall]').forEach(b=>b.onclick=()=>{const e=entries[+b.dataset.photoWall];if(e){P().photos[k].link=wallPhotoRef(e.i,e.inner,e.side);save();draw();photo(k)}});
+}
+let pendingPhotoWall=null;
+function wallPhotoPanel(i,inner=false,side=1){
+ const list=photosForWall(i,inner,side);return '<h3>Фото стены'+(list.length?' · '+list.length:'')+'</h3><button id="wallPhotoAdd">+ Фото стены</button>'+list.map(({f,i})=>'<div class="wall-photo" data-wall-photo="'+i+'">'+photoSvg(f)+'<p>'+esc(f.note||'Фото '+(i+1))+'</p></div>').join('');
+}
+function bindWallPhotos(i,inner=false,side=1){
+ $('wallPhotoAdd').onclick=()=>{pendingPhotoWall=wallPhotoRef(i,inner,side);$('pfile').click()};dlg.querySelectorAll('[data-wall-photo]').forEach(b=>b.onclick=()=>photo(+b.dataset.wallPhoto));
+}
+function paintWallNumbers(boxes=[]){
+ if(!layerOn('walls')||!layerOn('wallNumbers'))return;
+ const rows=walls().map(([a,b,i])=>({a,b,i,inner:false})).concat(s.x.flatMap((w,i)=>w.kind==='column'?[]:[{a:w.a,b:w.b,i,inner:true}]));
+ g.save();g.font='bold 11px system-ui';g.textAlign='center';g.textBaseline='middle';
+ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
+ for(const {a,b,i,inner} of rows){const A=scr(a),B=scr(b),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)continue;const text=wallCode(i,inner),w=g.measureText(text).width+8,n=[-dy/L,dx/L],m=[(A[0]+B[0])/2,(A[1]+B[1])/2];let box;
+  for(const off of [16,-16,28,-28,0]){const x=m[0]+n[0]*off,y=m[1]+n[1]*off,b=[x-w/2,y-8,x+w/2,y+8];if(!boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])){box=b;break}}
+  if(!box)continue;boxes.push(box);g.fillStyle=css('--panel');g.fillRect(box[0],box[1],w,16);g.fillStyle=css('--ink');g.fillText(text,(box[0]+box[2])/2,(box[1]+box[3])/2);
+ }g.restore();
+}

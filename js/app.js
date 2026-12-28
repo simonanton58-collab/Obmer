@@ -102,7 +102,7 @@ if(layerOn('openings'))for(const w of s.x)for(const x of doors(w)){const q=gap(w
 if(layerOn('furniture'))drawFurniture(segs);else $('furn').hidden=true;
 if(layerOn('openings'))drawDoorSwings(segs,dimLabel,css);
 if(layerOn('dimensions')&&layerOn('furniture')&&layerOn('furnitureDimensions')&&fs>=0){for(const r of engineeringRows(s))if(layerOn(serviceSpec(r)[2])){const [x,y]=scr(r.p);boxes.push([x-12,y-10,x+12,y+10])}for(const d of furnitureDims(outline))paintDim(d,d.targetKind==='service'?'#087b9e':css('--accent'),1.4)}
-if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engineeringDims())paintDim(d,css('--muted'),1);paintEngineering(boxes,dimLabel);paintPhotoMarkers();
+if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engineeringDims())paintDim(d,css('--muted'),1);paintEngineering(boxes,dimLabel);paintWallNumbers(boxes);
 placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
@@ -212,12 +212,12 @@ function handleDraftEdit(t,exact=null){
   const hit=t?near(w.a,w.b,t):null;if(hit&&hit.d>20+w.t*z/2)return draw('Нажмите на выбранную стену.');
   const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),offset=exact??(Math.abs(hit.k-.5)*L*z<10?L/2:Math.round(hit.k*L/10)*10);
   result=OBMERDraft.split(w,offset);if(result.error){draftAction=null;return draw(result.error)}
-  next=s.x.slice();next.splice(i,1,...result.walls);
+  for(const v of result.walls)delete v.wallId;next=s.x.slice();next.splice(i,1,...result.walls);
  }else{
   const j=s.x.map((v,k)=>({k,d:near(v.a,v.b,t).d})).filter(v=>v.k!==i&&v.d<20+s.x[v.k].t*z/2).sort((a,b)=>a.d-b.d)[0]?.k;
   if(j===undefined){draftAction=null;return draw('Не найдена соседняя перегородка. Выберите её после команды «Объединить».')}
   result=OBMERDraft.merge(w,s.x[j]);if(result.error){draftAction=null;return draw(result.error)}
-  next=s.x.slice();next[i]=result.wall;next.splice(j,1);if(j<i)selected--;
+  delete result.wall.wallId;next=s.x.slice();next[i]=result.wall;next.splice(j,1);if(j<i)selected--;
  }
  if(!OBMERCore.validPlanGeometry({...s,x:next})||ceilingValidation({...s,x:next})){draftAction=null;return draw('Операция нарушает геометрию. Изменения не внесены.')}
  snapshot();const previousChains=new Map(outerWallDims().filter(d=>d.id.startsWith('c2:')).map(d=>[d.id,d])),old=s.x,offsets={},remap=k=>next.indexOf(old[Number(k)]);
@@ -286,8 +286,8 @@ function insertNiche(i,off,width,depth){
  const w=walls()[i];if(!s.closed||!w||![off,width,depth].every(Number.isFinite)||off<100||width<200||depth<100||depth>3000||off+width>len(w[0],w[1])-100)return 'Ниша должна помещаться между углами (отступы ≥100 мм).';
  if((s.locks||[]).length||s.m[i])return 'Снимите фиксации и выберите неизмеренную стену.';
  if(s.o.some(o=>o.w===i)||s.e.some(o=>o.w===i)||s.x.some(v=>[v.a,v.b].some(p=>OBMERDraft.project(p,w[0],w[1])?.d<1)))return 'Выберите стену без проёмов, розеток и примыкающих перегородок.';
- const old=JSON.parse(JSON.stringify(s)),a=w[0],b=w[1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),sg=Math.sign(s.p.reduce((t,p,j)=>{const q=s.p[(j+1)%s.p.length];return t+p[0]*q[1]-q[0]*p[1]},0)),n=[(b[1]-a[1])/L*sg,-(b[0]-a[0])/L*sg],p=at(a,b,off),q=at(a,b,off+width),shift=v=>[v[0]+n[0]*depth,v[1]+n[1]*depth],remap=j=>j>i?j+4:j;
- s.p.splice(i+1,0,p,shift(p),shift(q),q);
+ ensureWallIds();const old=JSON.parse(JSON.stringify(s)),a=w[0],b=w[1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),sg=Math.sign(s.p.reduce((t,p,j)=>{const q=s.p[(j+1)%s.p.length];return t+p[0]*q[1]-q[0]*p[1]},0)),n=[(b[1]-a[1])/L*sg,-(b[0]-a[0])/L*sg],p=at(a,b,off),q=at(a,b,off+width),shift=v=>[v[0]+n[0]*depth,v[1]+n[1]*depth],remap=j=>j>i?j+4:j;
+ s.p.splice(i+1,0,p,shift(p),shift(q),q);s.wallIds.splice(i,1,...Array.from({length:5},newWallId));
  const t=old.tw[i]??old.t;s.tw=old.p.flatMap((_,j)=>j===i?[t,t,t,t,t]:[old.tw[j]??old.t]);s.m=old.p.flatMap((_,j)=>j===i?[null,null,null,null,null]:[old.m[j]??null]);
  s.d.forEach(d=>{d[0]=remap(d[0]);d[1]=remap(d[1])});for(const o of s.o.concat(s.e))o.w=remap(o.w);for(const v of s.x)if(Number.isInteger(v.w))v.w=remap(v.w);
  const offsets={};for(const [key,val] of Object.entries(old.dimOffsets||{})){const a=key.split(':');if(['o2','c2'].includes(a[0])){if(+a[1]===i)continue;a[1]=remap(+a[1])}offsets[a.join(':')]=val}s.dimOffsets=offsets;
@@ -329,7 +329,7 @@ let idb=null,store=null,timer=0;
 const warn=()=>{$('hint').textContent='Не удалось сохранить на телефоне. Сделайте резервную копию.'};
 function flush(){clearTimeout(timer);timer=0;
 try{if(store=='idb'){const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(db,'db');t.onerror=t.onabort=warn;t.commit?.()}else if(store=='ls')localStorage.setItem('obmer-db',JSON.stringify(db))}catch(e){warn()}}
-function save(){P().rooms[db.j].s=s;if(!store)return;clearTimeout(timer);if(F.size&&drag)return;timer=setTimeout(flush,120)}
+function save(){ensureWallIds();P().rooms[db.j].s=s;if(!store)return;clearTimeout(timer);if(F.size&&drag)return;timer=setTimeout(flush,120)}
 addEventListener('pagehide',()=>{if(timer)flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)flush()});
 function openStore(){return new Promise((ok,fail)=>{const limit=setTimeout(()=>fail(new Error('timeout')),5000),r=indexedDB.open('obmer',1);
 r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>fail(r.error);
@@ -513,23 +513,23 @@ const OH=o=>o.ht??(o.t=='d'?2100:1400),OS=o=>o.sill??(o.t=='d'?0:900);
 function elevation(i){return elevationDrawing(i)}
 const num=(id,v,label)=>`<label>${label}<input id="${id}" type="number" inputmode="numeric" value="${v}" style="width:100%"></label>`;
 function wallView(i){const list=s.o.map((o,k)=>[o,k]).filter(([o])=>o.w==i),E=(s.e||[]).map((e,k)=>[e,k]).filter(([e])=>e.w==i);
-show('<b>Вид стены</b>'+elevation(i)+list.map(([o,k])=>`<div class="row" data-k="${k}">${num('a'+k,o.off,'Отступ')}${num('b'+k,o.wd,o.t=='d'?'Дверь':'Окно')}${num('c'+k,OH(o),'Высота')}${num('d'+k,OS(o),'От пола')}<button data-x="o${k}" style="flex:0 0 auto;padding-inline:10px">✕</button></div>`).join('')+E.map(([e,k])=>`<div class="row">${serviceSpec(e)[0]}: ${e.x} от угла, ${e.y} от пола<button data-x="e${k}" style="flex:0 0 auto;padding-inline:10px">✕</button></div>`).join('')+
-`<label>Тип точки<select id="ekind">${serviceOptions()}</select></label><div class="row">${num('ex',500,'Точка: от угла')}${num('ey',300,'от пола')}<button id="eadd" style="flex:0 0 auto;padding-inline:10px">+</button></div>`);
+show('<b>'+wallTitle(i)+'</b>'+elevation(i)+list.map(([o,k])=>`<div class="row" data-k="${k}">${num('a'+k,o.off,'Отступ')}${num('b'+k,o.wd,o.t=='d'?'Дверь':'Окно')}${num('c'+k,OH(o),'Высота')}${num('d'+k,OS(o),'От пола')}<button data-x="o${k}" style="flex:0 0 auto;padding-inline:10px">✕</button></div>`).join('')+E.map(([e,k])=>`<div class="row">${serviceSpec(e)[0]}: ${e.x} от угла, ${e.y} от пола<button data-x="e${k}" style="flex:0 0 auto;padding-inline:10px">✕</button></div>`).join('')+
+`<label>Тип точки<select id="ekind">${serviceOptions()}</select></label><div class="row">${num('ex',500,'Точка: от угла')}${num('ey',300,'от пола')}<button id="eadd" style="flex:0 0 auto;padding-inline:10px">+</button></div>`+wallPhotoPanel(i));
 const L=len(...walls()[i].slice(0,2));
 for(const[o,k]of list)for(const[c,key]of[['a','off'],['b','wd'],['c','ht'],['d','sill']])$(c+k).onchange=()=>{const n={...o,off:+$('a'+k).value,wd:+$('b'+k).value,ht:+$('c'+k).value,sill:+$('d'+k).value};
 if(!OBMERCore.validOpening(n,L,s.h,s.o.filter((x,j)=>j!==k&&x.w===i))){alert('Проём не помещается на стене.');return wallView(i)}snapshot();s.o[k]=n;draw();wallView(i)};
-$('eadd').onclick=()=>{const x=+$('ex').value,y=+$('ey').value;if(x<0||x>L||y<0||y>s.h)return alert('Точка вне стены.');snapshot();(s.e=s.e||[]).push({w:i,x,y,kind:$('ekind').value||'socket'});draw();wallView(i)};
+bindWallPhotos(i);$('eadd').onclick=()=>{const x=+$('ex').value,y=+$('ey').value;if(x<0||x>L||y<0||y>s.h)return alert('Точка вне стены.');snapshot();(s.e=s.e||[]).push({w:i,x,y,kind:$('ekind').value||'socket'});draw();wallView(i)};
 dlg.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{snapshot();const k=+b.dataset.x.slice(1);(b.dataset.x[0]=='o'?s.o:s.e).splice(k,1);draw();wallView(i)})}
-const photoSvg=f=>{const u=f.W/30;return`<svg viewBox="0 0 ${f.W} ${f.H}" width="100%"><image href="${f.img}" width="${f.W}" height="${f.H}"/>${f.lines.map(([a,b,c,d,t])=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#ffd400" stroke-width="${u/5}"/><text x="${(a+c)/2}" y="${(b+d)/2-u/3}" font-size="${u*1.4}" text-anchor="middle" fill="#ffd400" stroke="#000" stroke-width="${u/4}" paint-order="stroke">${esc(t)}</text>`).join('')}</svg>`};
-function photoLinkText(f){const r=P().rooms.find(r=>r.id===f.link?.plan&&f.link?.plan);return r?esc(r.name)+(f.link.wall?' · '+esc(f.link.wall):''):'Без привязки'}
+const photoSvg=f=>{const u=f.W/30;return`<svg viewBox="0 0 ${f.W} ${f.H}" width="100%"><image href="${f.img}" width="${f.W}" height="${f.H}"/>${f.lines.map(([a,b,c,d,t])=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#ffd400" stroke-width="${u/5}"/><text x="${(a+c)/2}" y="${(b+d)/2-u/3}" font-size="${u*1.4}" text-anchor="middle" fill="#ffd400" stroke="#000" stroke-width="${u/4}" paint-order="stroke">${esc(t)}</text>`).join('')}${(f.marks||[]).map(([x,y,t])=>'<circle cx="'+x+'" cy="'+y+'" r="'+u/3+'" fill="#ffd400" stroke="#000" stroke-width="'+u/8+'"/><text x="'+x+'" y="'+(y-u*.6)+'" font-size="'+u*1.25+'" text-anchor="middle" fill="#ffd400" stroke="#000" stroke-width="'+u/5+'" paint-order="stroke">'+esc(t)+'</text>').join('')}</svg>`};
+function photoLinkText(f){const a=resolvePhotoWall(f);return a?esc(a.r.name)+' · '+esc(wallTitle(a.i,a.inner,a.side)):f.link?'Нужно выбрать стену заново':'Без привязки'}
 function photos(){const a=P().photos=P().photos||[];show('<b>Фото объекта</b><button id="padd">+ Фото</button>'+a.map((f,k)=>`<div data-p="${k}"><b>Фото ${k+1}</b><p>${photoLinkText(f)}</p>${photoSvg(f)}</div>`).join(''));
-$('padd').onclick=()=>$('pfile').click();dlg.querySelectorAll('[data-p]').forEach(d=>d.onclick=()=>photo(+d.dataset.p))}
-function photo(k){const f=P().photos[k];let first;show('<b>Нажмите на два конца размера</b><p>'+photoLinkText(f)+'</p><label>Примечание<input id="pnote" maxlength="300" value="'+esc(f.note||'')+'"></label><div class="row"><button id="plink">Привязать к плану</button><button id="punlink">Снять привязку</button></div>'+photoSvg(f)+'<div class="row"><button id="pback">Назад</button><button id="pundo">Убрать размер</button><button id="pdel">Удалить фото</button></div>');
-const v=dlg.querySelector('svg');v.onclick=e=>{const r=v.getBoundingClientRect(),p=[(e.clientX-r.left)*f.W/r.width,(e.clientY-r.top)*f.H/r.height];if(!first){first=p;dlg.querySelector('b').textContent='Теперь второй конец';return}
-const t=prompt('Размер, мм');if(t)f.lines.push([...first,...p,t]);save();photo(k)};
-$('pnote').onchange=()=>{f.note=$('pnote').value;save()};$('plink').onclick=()=>{dlg.close();resetDraft();sel=xs=os=fs=dsel=-1;xm=dm=null;s.layers={...s.layers,photos:true};tool20={mode:'photo',index:k};draw('Укажите на плане место съёмки (или точку на стене).')};$('punlink').onclick=()=>{delete f.link;save();photo(k)};$('pback').onclick=photos;$('pundo').onclick=()=>{f.lines.pop();save();photo(k)};$('pdel').onclick=()=>{if(confirm('Удалить фото?')){P().photos.splice(k,1);save();photos()}}}
-$('pfile').onchange=async()=>{const file=$('pfile').files[0];$('pfile').value='';if(!file)return;let im;try{im=await createImageBitmap(file)}catch(e){alert('Не удалось открыть фото.');return}const k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);im.close?.();
-(P().photos=P().photos||[]).push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[]});save();photos()};
+$('padd').onclick=()=>{pendingPhotoWall=null;$('pfile').click()};dlg.querySelectorAll('[data-p]').forEach(d=>d.onclick=()=>photo(+d.dataset.p))}
+function photo(k){const f=P().photos[k];let first,markMode=false;show('<b>Разметка фото</b><p>'+photoLinkText(f)+'</p><label>Примечание<input id="pnote" maxlength="300" value="'+esc(f.note||'')+'"></label><div class="row"><button id="plink">Выбрать стену</button><button id="punlink">Отвязать фото</button><button id="pwall">К стене</button></div>'+photoSvg(f)+'<div class="row"><button id="pback">Назад</button><button id="pmark">+ Пометка</button><button id="pundo">Убрать разметку</button><button id="pdel">Удалить фото</button></div>');
+const v=dlg.querySelector('svg');v.onclick=e=>{const r=v.getBoundingClientRect(),p=[(e.clientX-r.left)*f.W/r.width,(e.clientY-r.top)*f.H/r.height];if(markMode){const t=prompt('Пометка на фото');if(t){(f.marks||=[]).push([...p,t]);save()}return photo(k)}if(!first){first=p;dlg.querySelector('b').textContent='Теперь второй конец размера';return}
+const t=prompt('Размер, мм или описание');if(t)f.lines.push([...first,...p,t]);save();photo(k)};
+$('pnote').onchange=()=>{f.note=$('pnote').value;save()};$('plink').onclick=()=>choosePhotoWall(k);$('punlink').onclick=()=>{delete f.link;save();photo(k)};$('pwall').hidden=!resolvePhotoWall(f);$('pwall').onclick=()=>{const a=resolvePhotoWall(f);if(!a)return;const j=P().rooms.indexOf(a.r);if(j!==db.j)go(db.i,j);openWallElevation(a.i,a.inner,a.side)};$('pback').onclick=photos;$('pmark').onclick=()=>{markMode=true;first=null;dlg.querySelector('b').textContent='Коснитесь места пометки'};$('pundo').onclick=()=>{if(f.marks?.length)f.marks.pop();else f.lines.pop();save();photo(k)};$('pdel').onclick=()=>{if(confirm('Удалить фото?')){P().photos.splice(k,1);save();photos()}}}
+$('pfile').onchange=async()=>{const file=$('pfile').files[0],link=pendingPhotoWall,project=P();pendingPhotoWall=null;$('pfile').value='';if(!file)return;let im;try{im=await createImageBitmap(file)}catch(e){alert('Не удалось открыть фото.');return}const k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);im.close?.();
+if(P()!==project)return alert('Проект изменился. Добавьте фото повторно.');const list=P().photos=P().photos||[];list.push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[],...(link?{link}:{})});save();if(link||!walls().length&&!s.x.length)photo(list.length-1);else choosePhotoWall(list.length-1)};
 function report(options={}){
  dlg.close();options={paper:'A4',orientation:'landscape',scale:0,elev:true,engineering:true,furniture:true,photos:true,...options};const original=s,j0=db.j,x0=xs;let page=0;
  const project=P(),allRooms=project.rooms.flatMap(r=>roomModel(r.s).rooms),section=(title,body,cls='album-page')=>'<section class="'+cls+'"><div class="album-head"><span>'+esc(project.name)+'</span><span>Лист '+(++page)+'</span></div><h2>'+esc(title)+'</h2>'+body+'</section>';
@@ -537,8 +537,8 @@ function report(options={}){
  try{project.rooms.forEach((r,j)=>{s=r.s;db.j=j;xs=-1;const m=roomModel(s),v=stats(s),saved=s.layers;s.layers={};try{
  html+=section(r.name+' · План',planPrintSvg(options));
  html+=section(r.name+' · Ведомости',(v?'<p>Пол '+v[0].toFixed(2)+' м², периметр '+v[1].toFixed(2)+' м, стены '+v[2].toFixed(2)+' м², плинтус '+plinth(s).toFixed(2)+' м</p>':'')+roomTable(m)+'<h3>Высоты потолков</h3>'+ceilingTable(m)+'<h3>Ведомость проёмов</h3>'+openingTable(s)+(options.engineering?'<h3>Инженерные точки</h3>'+engineeringTable(s):'')+'<h3>Отделка</h3>'+finishTable(m.rooms));
- if(options.elev)for(const e of elevationEntries())html+=section(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),'album-elevation');
- }finally{s.layers=saved}});if(options.photos)for(const [i,f] of (project.photos||[]).entries())html+=section('Фото '+(i+1),'<p>'+photoLinkText(f)+'</p><p>'+esc(f.note||'')+'</p>'+photoSvg(f));
+ if(options.elev)for(const e of elevationEntries()){html+=section(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),'album-elevation');if(options.photos)for(const {f,i} of photosForWall(e.i,e.inner,e.side))html+=section(e.name+' · Фото '+(i+1),'<p>'+esc(r.name)+'</p><p>'+esc(f.note||'')+'</p>'+photoSvg(f));}
+ }finally{s.layers=saved}});if(options.photos)for(const [i,f] of (project.photos||[]).entries())if(!options.elev||!resolvePhotoWall(f))html+=section('Фото '+(i+1),'<p>'+photoLinkText(f)+'</p><p>'+esc(f.note||'')+'</p>'+photoSvg(f));
  }finally{s=original;db.j=j0;xs=x0}
  $('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
@@ -869,7 +869,7 @@ function doorDragHit(p){
 }
 function installDoorDrag(){
  const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel,oldTap=tap;
- tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20&&hitPhotoMarker(xy(e)))return;if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e),r=serviceHits.find(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12);if(r)return serviceGroupDialog(r.rows||[r])}if(!xm&&!dm&&!draftAction&&!tool20&&['furnitureGap','engineering'].includes(labelAt(xy(e))?.dim.kind))return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
+ tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e),r=serviceHits.find(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12);if(r)return serviceGroupDialog(r.rows||[r])}if(!xm&&!dm&&!draftAction&&!tool20&&['furnitureGap','engineering'].includes(labelAt(xy(e))?.dim.kind))return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
  c.oncontextmenu=e=>e.preventDefault();
  c.onpointerdown=e=>{
   const p=xy(e);
@@ -878,7 +878,7 @@ function installDoorDrag(){
    const first=doorDrag;if(first.saved)s=rollbackSnapshot();doorDrag=null;
    F.set(first.id,first.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;
   }
-  if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')&&!linkedPhotos().some(({f})=>layerOn('photos')&&len(scr(f.link.p),p)<12)){
+  if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')){
    if(['furnitureGap','engineering'].includes(labelAt(p)?.dim.kind)||serviceHits.some(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12))return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
   }
   down(e);
