@@ -29,13 +29,21 @@ function wallPhotoPanel(i,inner=false,side=1){
 function bindWallPhotos(i,inner=false,side=1){
  $('wallPhotoAdd').onclick=()=>{pendingPhotoWall=wallPhotoRef(i,inner,side);$('pfile').click()};dlg.querySelectorAll('[data-wall-photo]').forEach(b=>b.onclick=()=>photo(+b.dataset.wallPhoto));
 }
-function paintWallNumbers(boxes=[]){
- if(!layerOn('walls')||!layerOn('wallNumbers'))return;
- const rows=walls().map(([a,b,i])=>({a,b,i,inner:false})).concat(s.x.flatMap((w,i)=>w.kind==='column'?[]:[{a:w.a,b:w.b,i,inner:true}]));
- g.save();g.font='bold 11px system-ui';g.textAlign='center';g.textBaseline='middle';
- const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
- for(const {a,b,i,inner} of rows){const A=scr(a),B=scr(b),dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<16)continue;const text=wallCode(i,inner),w=g.measureText(text).width+8,n=[-dy/L,dx/L],m=[(A[0]+B[0])/2,(A[1]+B[1])/2];let box;
-  for(const off of [16,-16,28,-28,0]){const x=m[0]+n[0]*off,y=m[1]+n[1]*off,b=[x-w/2,y-8,x+w/2,y+8];if(!boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])){box=b;break}}
-  if(!box)continue;boxes.push(box);g.fillStyle=css('--panel');g.fillRect(box[0],box[1],w,16);g.fillStyle=css('--ink');g.fillText(text,(box[0]+box[2])/2,(box[1]+box[3])/2);
- }g.restore();
+/* Selection panel is outside the plan. Wall identities remain internal. */
+function selectedWallCard(){
+ if(!layerOn('walls')||xm||dm||draftAction||tool20||fs>=0||os>=0)return null;
+ if(xs>=0&&s.x[xs]&&s.x[xs].kind!=='column'){const side=selectedPartitionSide(),w=s.x[xs];return {i:xs,inner:true,side,L:partitionFaceSpan(w,side).length,t:w.t}}
+ if(sel>=0&&walls()[sel]){const [a,b]=walls()[sel];return {i:sel,inner:false,side:1,L:len(a,b),t:s.tw[sel]??s.t}}
+ return null;
+}
+function updateSelectedWallCard(){
+ const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;if(!w)return;
+ const count=photosForWall(w.i,w.inner,w.side).length;
+ $('selectedWallTitle').textContent=wallTitle(w.i,w.inner,w.side);
+ $('selectedWallDetail').textContent='Длина '+Math.round(w.L)+' мм · толщина '+Math.round(w.t)+' мм · фото '+count;
+ $('selectedWallView').textContent='Развёртка / фото'+(count?' ('+count+')':'');
+}
+function bindSelectedWallCard(){
+ $('selectedWallAdd').onclick=()=>{const w=selectedWallCard();if(w){pendingPhotoWall=wallPhotoRef(w.i,w.inner,w.side);$('pfile').click()}};
+ $('selectedWallView').onclick=()=>{const w=selectedWallCard();if(w)openWallElevation(w.i,w.inner,w.side)};
 }
