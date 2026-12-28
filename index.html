@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<title>OBMER v19.0 — обмер помещений</title>
+<title>OBMER v20.0 — обмер помещений</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="OBMER"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="application-name" content="OBMER"><meta name="description" content="Обмер помещений, планы стен, проёмы и экспорт для Archicad.">
@@ -11,17 +11,17 @@
 <input id="file" type="file" accept=".json" hidden>
 <input id="pfile" type="file" accept="image/*" hidden>
 <div id="print"></div>
-<div id="v3" hidden><canvas id="c3" aria-label="3D-вид"></canvas><div class="row"><button id="low3">Срезать стены</button><button id="close3">Закрыть</button></div></div>
+<div id="v3" hidden><canvas id="c3" aria-label="3D-вид"></canvas><div class="row"><button id="low3">Срезать стены</button><button id="close3">Закрыть</button></div><div class="row"><button id="top3">Сверху</button><button id="trans3">Прозрачные стены</button><button id="ceil3">Потолки</button><select id="isolate3" aria-label="Изолировать помещение"></select></div></div>
 <canvas id="c" aria-label="План"></canvas>
 <footer>
 <div class="editor-scroll">
-<div id="info"></div><div class="row" id="zonebar" hidden><button id="zones">Помещения</button><button id="zonecolor" aria-pressed="true">Цвет: вкл</button></div><div id="hint" role="status"></div>
+<div id="info"></div><div class="row" id="zonebar" hidden><button id="zones">Помещения</button><button id="zonecolor" aria-pressed="true">Цвет: вкл</button></div><div id="hint" role="status"></div><div class="row" id="tools20" hidden><button id="tool20done">Готово</button><button id="tool20undo">− Точка</button><button id="tool20cancel">Отмена</button></div>
 <div class="row" id="drafttools" hidden><button id="snapToggle" aria-pressed="true">Привязки: вкл</button><select id="draftmode" aria-label="Направление стены"><option value="auto">Авто</option><option value="h">Горизонталь</option><option value="v">Вертикаль</option><option value="free">Свободно</option><option value="angle">Угол</option><option value="parallel" hidden>Параллельно</option></select><input id="draftangle" type="number" inputmode="decimal" value="45" aria-label="Угол в градусах" hidden><input id="splitoffset" type="number" inputmode="decimal" placeholder="От края, мм" aria-label="Расстояние от начала выбранной грани, мм" hidden><button id="splitapply" hidden>Разделить</button><button id="draftcancel" hidden>Отмена</button></div>
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button><button id="olock" hidden>Фиксировать</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
 <div id="part" hidden><div class="row" style="align-items:center;margin-bottom:5px"><label for="xface">Измерение по грани</label><select id="xface" aria-label="Измеряемая грань"><option value="1">Грань 1</option><option value="-1">Грань 2</option></select></div><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина грани" aria-label="Длина грани стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От края" aria-label="Отступ двери от края измеряемой грани, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div><div class="row" style="margin-top:5px"><button id="xsplit">Разделить</button><button id="xmerge">Объединить</button></div><div class="row"><button id="xparallel">Параллельная</button><button id="xlock">Фиксировать</button></div></div>
 <div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
-<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button><button id="outerparallel" hidden>Параллельная</button></div><div class="row"><button id="column">+ Колонна</button><button id="openings">Проёмы</button></div><div class="row"><button id="locks">Фиксации</button><button id="niche" hidden>Ниша</button></div></div>
+<div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button><button id="outerparallel" hidden>Параллельная</button></div><div class="row"><button id="column">+ Колонна</button><button id="openings">Проёмы</button></div><div class="row"><button id="locks">Фиксации</button><button id="niche" hidden>Ниша</button></div><div class="row"><button id="ceilings">Зоны потолка</button><button id="layers">Слои</button></div><div class="row"><button id="engineering">Инженерия</button><button id="finishes">Отделка</button><button id="elevations">Развёртки</button></div></div>
 <div id="opn" hidden><div class="row"><label style="flex:1">Ширина<input id="ov" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Отступ<input id="oo" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Высота<input id="oh" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">От пола<input id="os" type="number" inputmode="numeric" style="width:100%"></label></div><div class="row" style="margin-top:5px"><button id="odel">Удалить проём</button></div></div>
 <div id="furn" hidden><div class="row" style="align-items:center"><label for="fw">Ш</label><input id="fw" type="number" inputmode="numeric"><label for="fd">Г</label><input id="fd" type="number" inputmode="numeric"><label for="fh">В</label><input id="fh" type="number" inputmode="numeric"></div><div class="row" style="margin-top:5px"><select id="fm" aria-label="Материал"></select><button id="frot">Повернуть</button><button id="fcopy">Копия</button><button id="fdel">Удалить</button></div></div>
 </div>
@@ -31,9 +31,12 @@
 <script src="js/constraints.js"></script>
 <script src="js/drafting.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/ceilings.js"></script>
+<script src="js/project-tools.js"></script>
 <script src="js/state.js"></script>
 <script src="js/geometry.js"></script>
 <script src="js/dimensions.js"></script>
 <script src="js/export.js"></script>
+<script src="js/tools20.js"></script>
 <script src="js/app.js"></script>
 </body></html>

@@ -55,3 +55,17 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
 @media screen{footer .bar{grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,minmax(30px,.62fr))}.bar button:disabled{opacity:.42}#drafttools select{flex:1.5}#draftangle{flex:.75;width:65px}#drafttools button{flex:0 1 auto}#draftcancel{min-width:55px}#xsplit,#xmerge,#xparallel{overflow-wrap:anywhere}}
 
 #zonebar button{padding-block:5px;font-size:13px}.zone-list{display:flex;flex-direction:column;gap:6px}.zone-item{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--grid);border-radius:8px}.zone-item>div{flex:1;min-width:0;overflow-wrap:anywhere}.zone-item button{flex:0 0 auto;padding-inline:8px}.zone-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px}.zone-table{overflow-x:auto;max-width:100%;touch-action:pan-x pan-y}.zone-table table{min-width:520px;width:100%}.zone-table td,.zone-table th{vertical-align:top}.zone-table th:not(:first-child),.zone-table td:not(:first-child){text-align:right;white-space:nowrap}dialog .zone-field{display:flex;flex-direction:column;gap:4px}dialog .zone-field input,dialog .zone-field select{width:100%;padding:8px}#print .zone-table{overflow:visible}#print .zone-table table{min-width:0}
+.layer-row{display:flex;align-items:center;gap:12px;padding:8px 3px;font-size:15px}.layer-row input{flex:0 0 auto;width:20px;height:20px}
+#v3 .row{flex-wrap:wrap}#v3 .row button,#v3 .row select{min-width:76px;font-size:13px}
+#v3 select{max-width:48%}
+@media print{
+ @page{size:A4 portrait;margin:14mm}
+ #print .album-page,#print .album-elevation{break-before:page}
+ #print .album-elevation{break-inside:avoid}
+ #print h2,#print h3{break-after:avoid}
+ #print table{width:100%;margin-bottom:8px}
+ #print thead{display:table-header-group}
+ #print tr{break-inside:avoid}
+ #print img{display:block;margin:auto;max-height:125mm}
+ #print svg{display:block;margin:auto;max-height:115mm}
+}

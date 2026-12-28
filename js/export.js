@@ -15,16 +15,16 @@ const agg=(a,b)=>add(`IFCRELAGGREGATES(${gid()},${own},$,$,${a},(${b}))`);agg(pr
 const poly=p=>{const q=p.map(v=>add(`IFCCARTESIANPOINT((${n(v[0])},${n(v[1])}))`));return add(`IFCPOLYLINE(${list([...q,q[0]])})`)};
 const solid=(pts,h,z=0,holes=[])=>{const ring=(p,ccw)=>{const a=p.reduce((t,v,i)=>{const q=p[(i+1)%p.length];return t+v[0]*q[1]-q[0]*v[1]},0);return poly((a>0)===ccw?p:[...p].reverse())};
 const outer=ring(pts,true),prof=holes.length?add(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${outer},${list(holes.map(p=>ring(p,false)))})`):add(`IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,${outer})`);return add(`IFCEXTRUDEDAREASOLID(${prof},${ax(pt(0,0,z))},${up},${n(h)})`)};
-const rep=(id,type,item)=>add(`IFCSHAPEREPRESENTATION(${ctx},'${id}','${type}',(${item}))`),shape=(...r)=>add(`IFCPRODUCTDEFINITIONSHAPE($,$,${list(r)})`);
+const rep=(id,type,item)=>add(`IFCSHAPEREPRESENTATION(${ctx},'${id}','${type}',${list(Array.isArray(item)?item:[item])})`),shape=(...r)=>add(`IFCPRODUCTDEFINITIONSHAPE($,$,${list(r)})`);
 const box=(x0,x1,y0,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],items=[],mats={};
-const mat=add("IFCMATERIAL('Wall')");
+const mat=add("IFCMATERIAL('Wall')"),model20=roomModel(s),maxH=Math.max(s.h,...model20.rooms.map(r=>r.maxHeight));
 function wall(a,b,t,quad,y0,holes){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/L,-(b[1]-a[1])/L],A=[a[0],-a[1]];
 const loc=p=>{const x=p[0]-A[0],y=-p[1]-A[1];return[x*u[0]+y*u[1],y*u[0]-x*u[1]]};
 const pl=place(fp,ax(pt(A[0],A[1],0),dir(u[0],u[1],0)));
 const axis=add(`IFCPOLYLINE((${add('IFCCARTESIANPOINT((0.,0.))')},${add(`IFCCARTESIANPOINT((${n(L)},0.))`)}))`);
-const w=add(`IFCWALLSTANDARDCASE(${gid()},${own},'Wall',$,$,${pl},${shape(rep('Axis','Curve2D',axis),rep('Body','SweptSolid',solid(quad.map(loc),s.h)))},$)`);items.push(w);
+const w=add(`IFCWALLSTANDARDCASE(${gid()},${own},'Wall',$,$,${pl},${shape(rep('Axis','Curve2D',axis),rep('Body','SweptSolid',wallHeightPieces(quad,model20.rooms,s.h).map(p=>solid(p.q.map(loc),p.h))))},$)`);items.push(w);
 (mats[t+'_'+y0]=mats[t+'_'+y0]||{t,y0,w:[]}).w.push(w);
-for(const h of holes){const z=h.sill??(h.door?0:900),ht=Math.min(h.ht??(h.door?2100:1400),s.h-z);
+for(const h of holes){const z=h.sill??(h.door?0:900),ht=Math.min(h.ht??(h.door?2100:1400),maxH-z);
 if(!(ht>0))continue;const op=place(pl,ax(pt(h.off,0,z))),opening=add(`IFCOPENINGELEMENT(${gid()},${own},'Opening',$,$,${op},${shape(rep('Body','SweptSolid',solid(box(0,h.wd,y0-1,y0+t+1),ht)))},$)`);
 add(`IFCRELVOIDSELEMENT(${gid()},${own},$,$,${w},${opening})`);
 const fill=add(`${h.door?'IFCDOOR':'IFCWINDOW'}(${gid()},${own},'${h.door?'Door':'Window'}',$,$,${place(op)},${shape(rep('Body','SweptSolid',solid(box(0,h.wd,y0+t/2-25,y0+t/2+25),ht)))},$,${n(ht)},${n(h.wd)})`);
@@ -32,13 +32,15 @@ add(`IFCRELFILLSELEMENT(${gid()},${own},$,$,${opening},${fill})`);items.push(fil
 faces().forEach((w,i)=>{if(!w.t)return;const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1]),q=w.sh(w.a);
 const left=(q[0]-w.a[0])*(w.b[1]-w.a[1])/L-(q[1]-w.a[1])*(w.b[0]-w.a[0])/L>0;
 wall(w.a,w.b,w.t,[w.a,w.b,w.o1,w.o0],left?0:-w.t,s.o.filter(h=>h.w==i).map(h=>({door:h.t=='d',off:h.off,wd:h.wd,ht:h.ht,sill:h.sill})))});
-for(const w of s.x){if(w.kind==='column'){items.push(add(`IFCCOLUMN(${gid()},${own},'Column',$,$,${place(fp)},${shape(rep('Body','SweptSolid',solid(rect(w).map(p=>[p[0],-p[1]]),s.h)))},$)`));continue}wall(w.a,w.b,w.t,rect(w),-w.t/2,doors(w).map(([off,wd,ht])=>({door:true,off,wd,ht})));}
+for(const w of s.x){if(w.kind==='column'){items.push(add(`IFCCOLUMN(${gid()},${own},'Column',$,$,${place(fp)},${shape(rep('Body','SweptSolid',wallHeightPieces(rect(w),model20.rooms,s.h).map(p=>solid(p.q.map(v=>[v[0],-v[1]]),p.h))))},$)`));continue}wall(w.a,w.b,w.t,rect(w),-w.t/2,doors(w).map(([off,wd,ht])=>({door:true,off,wd,ht})));}
 for(const m of Object.values(mats)){const layer=add(`IFCMATERIALLAYER(${mat},${n(m.t)},$)`),set=add(`IFCMATERIALLAYERSET((${layer}),'Wall ${m.t}')`),use=add(`IFCMATERIALLAYERSETUSAGE(${set},.AXIS2.,.POSITIVE.,${n(m.y0)})`);add(`IFCRELASSOCIATESMATERIAL(${gid()},${own},$,$,${list(m.w)},${use})`)}
 for(const f of s.f||[])items.push(add(`IFCFURNISHINGELEMENT(${gid()},${own},'${f.k}',$,$,${place(fp)},${shape(rep('Body','SweptSolid',solid(fpts(f).map(p=>[p[0],-p[1]]),f.h)))},$)`));
 if(items.length)add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${gid()},${own},$,$,${list(items)},${floor})`);
 if(s.closed){const spaceIds=[],model=roomModel(s),flip=p=>p.map(v=>[v[0],-v[1]]);for(const r of model.rooms){
- const room=add(`IFCSPACE(${gid()},${own},${str(r.name)},$,$,${place(fp)},${shape(rep('Body','SweptSolid',solid(flip(r.outer),r.height,0,r.holes.map(flip))))},${str(r.name)},.ELEMENT.,.INTERNAL.,$)`);spaceIds.push(room);
+ const room=add(`IFCSPACE(${gid()},${own},${str(r.name)},$,$,${place(fp)},${shape(rep('Body','SweptSolid',r.ceilingZones?.length?OBMERCeilings.surfaces(r).map(c=>solid(flip(c.q),c.h)):solid(flip(r.outer),r.height,0,r.holes.map(flip))))},${str(r.name)},.ELEMENT.,.INTERNAL.,$)`);spaceIds.push(room);
  const q=[add(`IFCQUANTITYAREA('NetFloorArea',$,${m2},${n(r.area)})`),add(`IFCQUANTITYAREA('NetWallArea',$,${m2},${n(r.walls)})`),add(`IFCQUANTITYVOLUME('NetVolume',$,${m3},${n(r.volume)})`),add(`IFCQUANTITYLENGTH('Height',$,${mm},${n(r.height)})`)];
+ if(r.ceilingZones?.length){q.push(add(`IFCQUANTITYLENGTH('MinCeilingHeight',$,${mm},${n(r.minHeight)})`),add(`IFCQUANTITYLENGTH('MaxCeilingHeight',$,${mm},${n(r.maxHeight)})`),add(`IFCQUANTITYAREA('CeilingDropArea',$,${m2},${n(r.dropArea)})`))}
+ const props=Object.entries(r.meta?.finish||{}).filter(([k,v])=>v).map(([k,v])=>add(`IFCPROPERTYSINGLEVALUE(${str(k+'Finish')},$,IFCLABEL(${str(v)}),$)`));if(props.length){const pset=add(`IFCPROPERTYSET(${gid()},${own},'OBMER_Finishes',$,${list(props)})`);add(`IFCRELDEFINESBYPROPERTIES(${gid()},${own},$,$,(${room}),${pset})`)}
  const quantity=add(`IFCELEMENTQUANTITY(${gid()},${own},'BaseQuantities',$,$,${list(q)})`);add(`IFCRELDEFINESBYPROPERTIES(${gid()},${own},$,$,(${room}),${quantity})`);
 }if(spaceIds.length)add(`IFCRELAGGREGATES(${gid()},${own},$,$,${floor},${list(spaceIds)})`);}
 return["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');","FILE_NAME('obmer.ifc','"+new Date().toISOString().slice(0,19)+"',(''),(''),'','Obmer','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...o,"ENDSEC;","END-ISO-10303-21;"].join('\r\n')}
@@ -61,4 +63,6 @@ for(const d of innerWallDims())exportDim(d);
 for(const d of innerSegmentDims())exportDim(d);
 for(const d of openingDims())exportDim(d);
 for(const f of s.f||[]){const q=fpts(f);q.forEach((a,i)=>L('FURNITURE',a,q[(i+1)%4]))}
+for(const z of s.ceilings||[]){for(const[a,b]of OBMERCeilings.edges(z.p))L('CEILINGS',a,b);const p=z.p[0];o.push(0,'TEXT',8,'CEILINGS',10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,100,1,'H '+z.h)}
+for(const r of engineeringRows(s)){const layer=serviceSpec(r)[2].toUpperCase(),p=r.p;L(layer,[p[0]-50,p[1]],[p[0]+50,p[1]]);L(layer,[p[0],p[1]-50],[p[0],p[1]+50]);o.push(0,'TEXT',8,layer,10,(p[0]+70).toFixed(1),20,(-p[1]).toFixed(1),40,80,1,r.kind+' H '+r.h)}
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
