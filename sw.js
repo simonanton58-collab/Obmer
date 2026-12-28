@@ -1,5 +1,5 @@
 /* Versioned app shell: all required files must be cached before activation. */
-const C='obmer-v18.0.1-room-labels';
+const C='obmer-v18.0.1-scope';
 const CORE=['./','index.html','manifest.json','style.css','js/core.js','js/drafting.js','js/rooms.js','js/state.js','js/geometry.js','js/dimensions.js','js/export.js','js/app.js','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const urls=CORE.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
@@ -7,7 +7,7 @@ self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return;
   const url=new URL(e.request.url);url.search='';url.hash='';
-  if(e.request.mode==='navigate'&&url.href.startsWith(self.registration.scope)){
+  if(e.request.mode==='navigate'&&(url.href===self.registration.scope||url.href===new URL('index.html',self.registration.scope).href)){
     e.respondWith(caches.open(C).then(async c=>(await c.match(new URL('index.html',self.registration.scope).href))||fetch(e.request)));return;
   }
   if(urls.includes(url.href))e.respondWith(caches.open(C).then(async c=>(await c.match(url.href))||fetch(e.request)));
