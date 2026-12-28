@@ -24,12 +24,14 @@ footer{padding:6px;gap:5px}div.row{gap:5px}button,input{padding:7px 4px;font-siz
 button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @supports (-webkit-touch-callout:none){input,select,textarea{font-size:16px!important}html,body{overscroll-behavior:none}}
 @media(min-width:900px){footer,.row.top{width:100%;max-width:720px;align-self:center}dialog{max-width:640px}button{cursor:pointer}}
+#v3{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}#c3{flex:1;min-height:0;width:100%;touch-action:none}#v3 .row{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
 </style></head><body>
 <div class="row top"><button id="proj"></button><select id="rooms" aria-label="План"></select><button id="room" aria-label="Добавить план">+</button><button id="photos">Фото</button><button id="sum">Сводка</button></div>
 <dialog id="dlg"><div id="body"></div><button id="shut">Закрыть</button></dialog>
 <input id="file" type="file" accept=".json" hidden>
 <input id="pfile" type="file" accept="image/*" hidden>
 <div id="print"></div>
+<div id="v3" hidden><canvas id="c3" aria-label="3D-вид"></canvas><div class="row"><button id="low3">Срезать стены</button><button id="close3">Закрыть</button></div></div>
 <canvas id="c" aria-label="План"></canvas>
 <footer>
 <div id="info"></div><div id="hint" role="status"></div>
@@ -38,7 +40,7 @@ button,select{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <div id="part" hidden><div class="row"><input id="xl" type="number" inputmode="numeric" placeholder="Длина" aria-label="Длина стены, мм"><input id="xt" type="number" inputmode="numeric" placeholder="Толщина" aria-label="Толщина, мм"><input id="xo" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от угла до края, мм"></div><div class="row" style="margin-top:8px"><input id="xd" type="number" inputmode="numeric" placeholder="Дверь, мм" aria-label="Ширина двери, мм"><input id="xp" type="number" inputmode="numeric" placeholder="От начала" aria-label="Отступ двери от начала стены, мм"><button id="xdoor">Дверь</button></div><div class="row" style="margin-top:8px"><button id="xok">Применить</button><button id="xdel">Удалить стену</button></div></div>
 <div id="more" hidden><div class="row" style="align-items:center"><label for="h">Потолок</label><input id="h" type="number" inputmode="numeric"><label for="th">Стена</label><input id="th" type="number" inputmode="numeric"></div>
 <div class="row"><button id="line">Выровнять</button><button id="clear">Очистить</button><button id="save" hidden>DXF</button><button id="savei">IFC</button></div><div class="row"><button id="bt">Подключить дальномер</button></div></div>
-<div class="row bar"><button id="wall">+ Стена</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
+<div class="row bar"><button id="wall">+ Стена</button><button id="d3">3D</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="menu" aria-label="Меню">⋯</button></div>
 </footer>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
@@ -196,21 +198,30 @@ for(const[a,b,i]of walls()){const A=scr(a),B=scr(b),col=css(i==sel?'--accent':s.
 g.strokeStyle=g.fillStyle=col;g.lineWidth=i==sel?7:4;g.beginPath();g.moveTo(...A);g.lineTo(...B);g.stroke();
 }
 const line=(p,q,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...scr(p));g.lineTo(...scr(q));g.stroke()};
-const boxes=[];
-const dimLabel=(value,p,col,angle=0,room=1e9)=>{const q=scr(p),txt=String(value);g.font='12px system-ui';const bw=g.measureText(txt).width+10;
+// Labels are placed last: each one takes the first spot that crosses no wall, dimension line or other label.
+const boxes=[],segs=[],queue=[];
+const along=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],SPOTS=[.5,.35,.65,.2,.8];
+const hits=(box,[A,B])=>{let t0=0,t1=1;for(let k=0;k<2;k++){const d=B[k]-A[k];if(Math.abs(d)<1e-9){if(A[k]<=box[k]||A[k]>=box[k+2])return false;continue}
+const u=(box[k]-A[k])/d,v=(box[k+2]-A[k])/d;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}return t0<t1};
+const dimLabel=(value,spots,col,angle=0,room=1e9,own=null)=>queue.push({value,spots,col,angle,room,own});
+function placeLabels(){for(const[p,q]of union(solids()))segs.push([scr(p),scr(q)]);for(const[a,b]of walls())segs.push([scr(a),scr(b)]);
+for(let{value,spots,col,angle,room,own}of queue){const txt=String(value);g.font='12px system-ui';const bw=g.measureText(txt).width+10;if(room<bw+2)continue;
 if(angle>Math.PI/2+.01)angle-=Math.PI;else if(angle<=-Math.PI/2+.01)angle+=Math.PI;
-const c1=Math.abs(Math.cos(angle)),s1=Math.abs(Math.sin(angle)),W1=bw*c1+18*s1,H1=bw*s1+18*c1,box=[q[0]-W1/2,q[1]-H1/2,q[0]+W1/2,q[1]+H1/2];
-if(room<bw+2||boxes.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1]))return;boxes.push(box);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.font='12px system-ui';g.textAlign='center';g.textBaseline='middle';const tw=g.measureText(txt).width+10;g.fillStyle=css('--bg');g.fillRect(-tw/2,-9,tw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-tw/2,-9,tw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore()};
+const c1=Math.abs(Math.cos(angle)),s1=Math.abs(Math.sin(angle)),W1=bw*c1+18*s1,H1=bw*s1+18*c1;
+for(const p of spots){const q=scr(p),box=[q[0]-W1/2,q[1]-H1/2,q[0]+W1/2,q[1]+H1/2];
+if(boxes.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1])||segs.some(x=>(x[2]!==own||own===null)&&hits(box,x)))continue;
+boxes.push(box);g.save();g.translate(q[0],q[1]);g.rotate(angle);g.textAlign='center';g.textBaseline='middle';g.fillStyle=css('--bg');g.fillRect(-bw/2,-9,bw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-bw/2,-9,bw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore();break}}}
 // Размерные линии можно перемещать пальцем за подпись; выносы остаются привязаны к геометрии.
 const paintDim=(d,col,width=1.2)=>{
  const q=dimLayout(d),A=scr(q.a),B=scr(q.b),EA=scr(q.ea),EB=scr(q.eb);
  g.strokeStyle=css('--muted');g.lineWidth=1;g.beginPath();g.moveTo(...EA);g.lineTo(...A);g.moveTo(...EB);g.lineTo(...B);g.stroke();
  line(q.a,q.b,col,width);
+ const own={};segs.push([A,B,own],[EA,A,own],[EB,B,own]);
  const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*5,dx/l*5];
  g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();
  g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
  g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
- dimLabel(d.value,q.mid,col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]),l);
+ dimLabel(d.value,[q.mid,...SPOTS.slice(1).map(t=>along(q.a,q.b,t))],col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]),l,own);
 };
 for(const d of outerWallDims().sort((a,b)=>b.id[0]=='o'?1:-1))paintDim(d,d.id[0]=='o'?css('--ink'):css('--accent'));
 for(const d of innerWallDims())paintDim(d,css('--accent'));
@@ -223,9 +234,10 @@ if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...sc
 let info='';if(s.closed){const n=s.p.length,A=Math.abs(s.p.reduce((t,p,i)=>{const q=s.p[(i+1)%n];return t+p[0]*q[1]-q[0]*p[1]},0))/2e6,P=walls().reduce((t,[a,b])=>t+len(a,b),0)/1000,V=s.o.reduce((t,o)=>t+o.wd*OH(o),0)/1e6;
 const IW=s.x.reduce((t,w)=>t+len(w.a,w.b)*w.t,0)/1e6;info=`Пол ${(A-IW).toFixed(2)} м² · периметр ${P.toFixed(2)} м · стены ${(P*s.h/1000-V).toFixed(2)} м²`}
 $('info').textContent=info;if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
-s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}{const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])||1,o=w.t/2+13/z,m=[(w.a[0]+w.b[0])/2+(w.b[1]-w.a[1])/L*o,(w.a[1]+w.b[1])/2-(w.b[0]-w.a[0])/L*o];dimLabel(len(w.a,w.b),m,col,Math.atan2(w.b[1]-w.a[1],w.b[0]-w.a[0]),L*z)}
+s.x.forEach((w,i)=>{const col=css(i==xs?'--accent':'--ink');g.beginPath();rect(w).forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=col;g.globalAlpha=.25;g.fill();g.globalAlpha=1;if(i==xs){g.strokeStyle=col;g.lineWidth=3;g.stroke()}{const L=Math.hypot(w.b[0]-w.a[0],w.b[1]-w.a[1])||1,o=w.t/2+13/z,spots=SPOTS.flatMap(t=>[1,-1].map(side=>{const m=along(w.a,w.b,t);return[m[0]+(w.b[1]-w.a[1])/L*o*side,m[1]-(w.b[0]-w.a[0])/L*o*side]}));dimLabel(len(w.a,w.b),spots,col,Math.atan2(w.b[1]-w.a[1],w.b[0]-w.a[0]),L*z)}
 for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}});
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of union(solids())){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();
+placeLabels();
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0;$('more').hidden=!(menu||sel>=0);
 s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
@@ -501,5 +513,41 @@ P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}<
 html+=(P().photos||[]).map(photoSvg).join('')+`<p style="white-space:pre-wrap">${esc(P().notes)}</p>`;
 if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
+// 3D view: walls are prisms built from the plan, drawn back to front.
+let yaw=.6,pitch=.9,zoom3=1,low=false;const pts3=new Map();
+function prisms(){const H=low?1200:s.h,out=[],add=(q,z0,z1,kind)=>{z1=Math.min(z1,H);if(z1>z0)out.push({q,z0,z1,kind})},F3=faces();
+for(const q of solids())add(q,0,H,'wall');
+F3.forEach((w,i)=>{if(!w.t&&!s.o.some(o=>o.w==i))add([w.a,w.b,w.b,w.a],0,H,'wall')});
+for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=at(w.a,w.b,o.off+o.wd),q=[p,e,w.sh(e),w.sh(p)],z=OS(o),top=z+OH(o);add(q,0,z,'wall');add(q,top,s.h,'wall');
+if(o.t!='d'){const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];add([m(q[0],q[3]),m(q[1],q[2]),m(q[1],q[2]),m(q[0],q[3])],z,top,'glass')}}
+for(const w of s.x)for(const d of doors(w))add(gap(w,d),2100,s.h,'wall');return out}
+function draw3(){const cv=$('c3'),g3=cv.getContext('2d'),W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;g3.scale(d,d);
+const all=s.p.concat(s.x.flatMap(w=>[w.a,w.b]));if(all.length<2)return;
+const X=all.map(p=>p[0]),Y=all.map(p=>p[1]),cx=(Math.min(...X)+Math.max(...X))/2,cy=(Math.min(...Y)+Math.max(...Y))/2,size=Math.hypot(Math.max(...X)-Math.min(...X),Math.max(...Y)-Math.min(...Y))+s.h;
+const k=Math.min(W,H)/size*.95*zoom3,co=Math.cos(yaw),si=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+const rot=(x,y)=>[x*co-y*si,x*si+y*co],pr=(p,z)=>{const[x,y]=rot(p[0]-cx,p[1]-cy);return{x:W/2+x*k,y:H/2+(y*sp-(z-s.h/3)*cp)*k,d:y*cp+z*sp}};
+const poly=(v,fill,line)=>{g3.beginPath();v.forEach(p=>g3.lineTo(p.x,p.y));g3.closePath();g3.fillStyle=g3.strokeStyle=fill;g3.fill();g3.lineWidth=.7;g3.stroke();if(line){g3.strokeStyle='#33424f';g3.beginPath();for(const[i,j]of line){g3.moveTo(v[i].x,v[i].y);g3.lineTo(v[j].x,v[j].y)}g3.stroke()}};
+if(s.closed)poly(s.p.map(p=>pr(p,0)),'#b59a78');
+const list=[],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+for(const b of prisms()){const[a0,a1,a2,a3]=b.q,n=Math.max(1,Math.ceil(Math.hypot(a1[0]-a0[0],a1[1]-a0[1])/500));
+for(let i=0;i<n;i++){const q=[mix(a0,a1,i/n),mix(a0,a1,(i+1)/n),mix(a3,a2,(i+1)/n),mix(a3,a2,i/n)];
+const area=q.reduce((t,p,j)=>{const r=q[(j+1)%4];return t+p[0]*r[1]-r[0]*p[1]},0),sg=area<0?-1:1;
+const face=(v,fill,line)=>list.push({v,fill,line,d:v.reduce((t,p)=>t+p.d,0)/v.length});
+q.forEach((p,j)=>{if(b.kind=='glass'&&j!=0)return;if((j==1&&i<n-1)||(j==3&&i>0))return;const r=q[(j+1)%4],l=Math.hypot(r[0]-p[0],r[1]-p[1]);if(l<1)return;
+let nv=[(r[1]-p[1])/l*sg,-(r[0]-p[0])/l*sg];let[nx,ny]=rot(nv[0],nv[1]);if(ny<0){if(b.kind!='glass')return;ny=-ny;nx=-nx}
+const c=Math.round(175+50*ny+22*nx),end=j%2==1;
+face([pr(p,b.z0),pr(r,b.z0),pr(r,b.z1),pr(p,b.z1)],b.kind=='glass'?'rgba(110,180,230,.45)':`rgb(${c},${c},${c-6})`,end?[[0,3],[1,2],[0,1],[2,3]]:[[0,1],[2,3]])});
+if(b.kind!='glass')face(q.map(p=>pr(p,b.z1)),'#5d6d7b',[[0,1],[2,3]])}}
+list.sort((a,b)=>a.d-b.d);for(const f of list)poly(f.v,f.fill,f.line)}
+$('d3').onclick=()=>{if(s.p.length<2&&!s.x.length)return draw('Сначала начертите стены.');$('v3').hidden=false;yaw=.6;pitch=.9;zoom3=1;draw3()};
+$('close3').onclick=()=>{$('v3').hidden=true;pts3.clear()};
+$('low3').onclick=()=>{low=!low;$('low3').textContent=low?'Полные стены':'Срезать стены';draw3()};
+{const cv=$('c3'),dist=()=>{const[a,b]=[...pts3.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1},clamp=v=>Math.max(.3,Math.min(6,v));
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts3.set(e.pointerId,[e.clientX,e.clientY])};
+cv.onpointermove=e=>{const o=pts3.get(e.pointerId);if(!o)return;const before=pts3.size>1?dist():0;pts3.set(e.pointerId,[e.clientX,e.clientY]);
+if(before)zoom3=clamp(zoom3*dist()/before);else{yaw+=(e.clientX-o[0])*.01;pitch=Math.max(.2,Math.min(1.5,pitch+(e.clientY-o[1])*.008))}draw3()};
+cv.onpointerup=cv.onpointercancel=e=>pts3.delete(e.pointerId);
+cv.onwheel=e=>{e.preventDefault();zoom3=clamp(zoom3*(e.deltaY<0?1.15:1/1.15));draw3()};
+new ResizeObserver(()=>{if(!$('v3').hidden)draw3()}).observe(cv)}
 norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 </script></body></html>
