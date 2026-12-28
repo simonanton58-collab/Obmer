@@ -1,11 +1,30 @@
 /* Vector plan, physical page units and configurable print album. */
 function printOptions(){
- show('<b>Обмерный альбом PDF</b><label>Формат<select id="paper"><option>A4</option><option>A3</option></select></label><label>Ориентация<select id="orientation"><option value="landscape">Альбомная</option><option value="portrait">Книжная</option></select></label><label>Масштаб<select id="printScale"><option value="0">Авто</option><option value="50">1:50</option><option value="100">1:100</option><option value="25">1:25</option></select></label><label><input id="printElev" type="checkbox" checked> Развёртки всех стен</label><label><input id="printEng" type="checkbox" checked> Электрика и сантехника</label><label><input id="printFurniture" type="checkbox" checked> Мебель и оборудование</label><label><input id="printPhotos" type="checkbox" checked> Фотофиксация (с развёртками привязанных стен)</label><button id="printGo">Сформировать PDF</button>');
- $('printGo').onclick=()=>report({paper:$('paper').value,orientation:$('orientation').value,scale:+$('printScale').value,elev:$('printElev').checked,engineering:$('printEng').checked,furniture:$('printFurniture').checked,photos:$('printPhotos').checked});
+ show('<b>Обмерный альбом PDF</b><label>Формат<select id="paper"><option>A4</option><option>A3</option></select></label><label>Ориентация<select id="orientation"><option value="landscape">Альбомная</option><option value="portrait">Книжная</option></select></label><label>Масштаб<select id="printScale"><option value="0">Авто</option><option value="50">1:50</option><option value="100">1:100</option><option value="25">1:25</option></select></label><b>Комплект чертежей</b><label><input id="printOverview" type="checkbox" checked> Обмерный план</label><label><input id="printFurniture" type="checkbox" checked> Мебель и оборудование</label><label><input id="printElectrical" type="checkbox" checked> Электрика</label><label><input id="printPlumbing" type="checkbox" checked> Сантехника</label><label><input id="printCeilings" type="checkbox" checked> Потолки и вентиляция</label><b>Другие листы</b><label><input id="printElev" type="checkbox" checked> Развёртки всех стен</label><label><input id="printPhotos" type="checkbox" checked> Фотофиксация</label><button id="printGo">Сформировать PDF</button>');
+ $('printGo').onclick=()=>report({paper:$('paper').value,orientation:$('orientation').value,scale:+$('printScale').value,overview:$('printOverview').checked,elev:$('printElev').checked,engineering:$('printElectrical').checked||$('printPlumbing').checked||$('printCeilings').checked,electrical:$('printElectrical').checked,plumbing:$('printPlumbing').checked,ceilings:$('printCeilings').checked,furniture:$('printFurniture').checked,photos:$('printPhotos').checked});
+}
+function sheetKindRows(kind,rows=engineeringRows(s)){
+ if(kind==='electrical')return rows.filter(r=>serviceSpec(r)[2]==='electrical');
+ if(kind==='plumbing')return rows.filter(r=>serviceSpec(r)[2]==='plumbing');
+ if(kind==='ceilings')return rows.filter(r=>serviceSpec(r)[2]==='ventilation'||r.kind==='light');
+ return kind==='combined'?rows:[];
+}
+function sheetKindRoutes(kind,rows=s.routes||[]){return kind==='electrical'?rows.filter(r=>r.kind==='cable'):kind==='plumbing'?rows.filter(r=>r.kind!=='cable'):kind==='combined'?rows:[]}
+function planSheetSet(options){
+ const rows=engineeringRows(s),list=[];
+ if(options.overview!==false)list.push(['overview','Обмерный план']);
+ if(options.furniture!==false&&(s.f||[]).length)list.push(['furniture','Мебель и оборудование']);
+ if(options.engineering!==false&&options.electrical!==false&&(sheetKindRows('electrical',rows).length||sheetKindRoutes('electrical').length))list.push(['electrical','План электрики']);
+ if(options.engineering!==false&&options.plumbing!==false&&(sheetKindRows('plumbing',rows).length||sheetKindRoutes('plumbing').length))list.push(['plumbing','План сантехники']);
+ if(options.ceilings!==false&&(s.closed||(s.ceilings||[]).length||sheetKindRows('ceilings',rows).length))list.push(['ceilings','План потолков и вентиляции']);
+ const output=list.map(([sheetKind,title])=>({sheetKind,title,html:planPrintSvg({...options,sheetKind})}));
+ const readScale=html=>Number(html.match(/Масштаб 1:(\d+)/)?.[1])||0,max=Math.max(0,...output.map(v=>readScale(v.html)));
+ if(max)for(const v of output)if(readScale(v.html)&&readScale(v.html)<max)v.html=planPrintSvg({...options,scale:max,sheetKind:v.sheetKind});
+ return output;
 }
 function planPrintSvg(options,nominal=options.scale||50,attempt=0){
- const parts=[],pts=[],oldZ=z;z=4/nominal;
- const add=(...p)=>pts.push(...p),pt=p=>p.map(v=>Math.round(v*10)/10).join(','),line=(a,b,col='#343c43',w=1)=>{add(a,b);parts.push('<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+w*nominal*.22+'"/>')},
+ const parts=[],pts=[],oldZ=z,kind=options.sheetKind||'combined',rows=options.engineering===false?[]:sheetKindRows(kind),routes=options.engineering===false?[]:sheetKindRoutes(kind),legend=kind==='plumbing'||kind==='electrical'||kind==='ceilings';z=4/nominal;
+ const add=(...p)=>pts.push(...p),pt=p=>p.map(v=>Math.round(v*10)/10).join(','),line=(a,b,col='#343c43',w=1,dash=false)=>{add(a,b);parts.push('<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+w*nominal*.22+'"'+(dash?' stroke-dasharray="'+nominal*1.4+' '+nominal*.9+'"':'')+'/>')},
  poly=(q,fill,stroke='#343c43')=>{add(...q);parts.push('<polygon points="'+q.map(pt).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+nominal*.19+'"/>')},
  label=(p,t,col='#343c43',rot=0,size=2.5)=>{const a=size*nominal,txt=String(t);const angle=rot*Math.PI/180,tx=txt.length*a*.35,rx=Math.abs(Math.cos(angle))*tx+Math.abs(Math.sin(angle))*a,ry=Math.abs(Math.sin(angle))*tx+Math.abs(Math.cos(angle))*a;add([p[0]-rx,p[1]-ry],[p[0]+rx,p[1]+ry]);parts.push('<text x="'+p[0]+'" y="'+p[1]+'" transform="rotate('+rot+' '+p[0]+' '+p[1]+')" fill="'+col+'" font-size="'+a+'" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+a*.18+'">'+esc(txt)+'</text>')};
  try{
@@ -14,18 +33,22 @@ function planPrintSvg(options,nominal=options.scale||50,attempt=0){
   for(const w of faces())if(!w.t)line(w.a,w.b);
   for(const o of s.o){const q=oseg(o);if(q&&o.t!=='d'){line(q[0],q[1],'#39799c',1.8);const w=faces()[o.w];if(w?.t)line(w.sh(q[0]),w.sh(q[1]),'#39799c')}}
   for(const {geom:d} of doorEntries()){line(d.pivot,d.tip);let prev=d.closed;for(let i=1;i<=16;i++){const p=d.point(d.angle*i/16);line(prev,p,'#65717c',.7);prev=p}}
-  if(options.furniture!==false)for(const f of s.f||[]){poly(fpts(f),'#f1ede5','#807468');label([f.x,f.y],FURN[f.k]?.[0]||f.k,'#61574c',0,2)}
-  for(const r of roomModel(s).rooms){const p=r.seed||r.center||r.centroid;if(Array.isArray(p))label(p,r.name+' · '+r.area.toFixed(2)+' м²','#46525f')}
-  for(const c of s.ceilings||[]){poly(c.p,'none','#b58c40');label(c.p[0],'H '+c.h,'#9b731b')}
-  for(const d of [...allDimensionDefs(),...(options.engineering!==false?engineeringDims():[])]){const q=dimLayout(d),dx=q.b[0]-q.a[0],dy=q.b[1]-q.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*nominal,dx/l*nominal];line(q.ea,q.a,'#727a82',.6);line(q.eb,q.b,'#727a82',.6);line(q.a,q.b,'#727a82',.7);for(const p of [q.a,q.b])line([p[0]-n[0],p[1]-n[1]],[p[0]+n[0],p[1]+n[1]],'#727a82',.8);let a=Math.atan2(dy,dx)*180/Math.PI;if(a>90)a-=180;if(a< -90)a+=180;label(q.mid,d.value,'#333',a,2.4)}
-  if(options.engineering!==false)for(const rows of serviceGroups(engineeringRows(s))){const r=rows[0],p=r.p,spec=serviceSpec(r),c=spec[2]==='electrical'?'#a06b00':'#247fa9',h=nominal*1.5;add([p[0]-h,p[1]-h],[p[0]+h,p[1]+h]);parts.push(spec[2]==='plumbing'?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>':'<rect x="'+(p[0]-h)+'" y="'+(p[1]-h)+'" width="'+2*h+'" height="'+2*h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>');label([p[0],p[1]+h*.45],spec[1]+(rows.length>1?'×'+rows.length:''),c,0,1.8)}
-  if(options.engineering!==false)for(const r of s.routes||[]){for(let i=1;i<r.p.length;i++)line(r.p[i-1],r.p[i],routeTypes[r.kind]?.[1]||'#888',1.8);if(r.p.length)label(r.p[0],routeName21(r)+' '+(routeLength21(r)/1000).toFixed(2)+' м',routeTypes[r.kind]?.[1]||'#888',0,2)}
+  if(options.furniture!==false&&(kind==='furniture'||kind==='combined'))for(const f of s.f||[]){poly(fpts(f),'#f1ede5','#807468');label([f.x,f.y],FURN[f.k]?.[0]||f.k,'#61574c',0,2);if(kind==='furniture')label([f.x,f.y+nominal*3],f.w+'×'+f.d,'#61574c',0,2)}
+  for(const r of roomModel(s).rooms){const p=r.seed||r.center||r.centroid;if(Array.isArray(p))label(p,kind==='ceilings'?r.name+' · H '+r.height+' мм':r.name+' · '+r.area.toFixed(2)+' м²','#46525f')}
+  if(kind==='ceilings'||kind==='combined')for(const c of s.ceilings||[]){poly(c.p,'none','#b58c40');label(c.p[0],'H '+c.h,'#9b731b')}
+  for(const d of [...(kind==='overview'||kind==='combined'||kind==='furniture'?allDimensionDefs():outerWallDims().filter(d=>d.id.startsWith('o2:'))),...engineeringDims(rows)]){const q=dimLayout(d),dx=q.b[0]-q.a[0],dy=q.b[1]-q.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l*nominal,dx/l*nominal];line(q.ea,q.a,'#727a82',.6);line(q.eb,q.b,'#727a82',.6);line(q.a,q.b,'#727a82',.7);for(const p of [q.a,q.b])line([p[0]-n[0],p[1]-n[1]],[p[0]+n[0],p[1]+n[1]],'#727a82',.8);let a=Math.atan2(dy,dx)*180/Math.PI;if(a>90)a-=180;if(a< -90)a+=180;label(q.mid,d.value,'#333',a,2.4)}
+  for(const group of serviceGroups(rows)){const r=group[0],spec=serviceSpec(r),parts0=serviceSymbols(group),h=nominal*(spec[2]==='plumbing'?1.9:1.5);
+   for(const [i,m] of parts0.entries()){const p=[r.p[0]+(i-(parts0.length-1)/2)*h*2.15,r.p[1]],c=m.col;add([p[0]-h,p[1]-h],[p[0]+h,p[1]+h]);parts.push(spec[2]==='plumbing'?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>':'<rect x="'+(p[0]-h)+'" y="'+(p[1]-h)+'" width="'+2*h+'" height="'+2*h+'" fill="white" stroke="'+c+'" stroke-width="'+nominal*.2+'"/>');label([p[0],p[1]+h*.4],m.text,c,0,1.7)}
+   const n=r.face?.n||[0,1];label([r.p[0]+n[0]*nominal*4,r.p[1]+n[1]*nominal*4],'H '+[...new Set(group.map(v=>v.h))].join('/'),parts0.length===1?parts0[0].col:'#65717c',0,1.9)
+  }
+  for(const r of routes){for(let i=1;i<r.p.length;i++)line(r.p[i-1],r.p[i],routeTypes[r.kind]?.[1]||'#888',1.8,r.kind==='cable');if(r.p.length)label(r.p[0],routeName21(r)+' '+(routeLength21(r)/1000).toFixed(2)+' м',routeTypes[r.kind]?.[1]||'#888',0,2)}
+
  }finally{z=oldZ}
  if(!pts.length)return '<p>План пуст.</p>';
  const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),pad=nominal*3,x=Math.min(...X)-pad,y=Math.min(...Y)-pad,w=Math.max(...X)-x+pad,h=Math.max(...Y)-y+pad;
- const paper=albumPaper(options),pw=paper.w-2,ph=paper.bodyH-9;
+ const paper=albumPaper(options),pw=paper.w-2,ph=paper.bodyH-(legend?16:9);
  const fit=Math.max(w/pw,h/ph),scale=options.scale&&options.scale>=fit?options.scale:Math.max(5,Math.ceil(fit/5)*5);if(attempt<2&&Math.abs(nominal-scale)>1)return planPrintSvg(options,scale,attempt+1);
- return '<p>Масштаб 1:'+scale+(options.scale&&scale!==options.scale?' (авто: исходный не помещается)':'')+' · печать 100 %</p><svg class="print-plan" xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(' ')+'" style="width:'+(w/scale)+'mm;height:'+(h/scale)+'mm;max-height:none;max-width:none" font-family="Arial,sans-serif">'+parts.join('')+'</svg>';
+ return '<p>Масштаб 1:'+scale+(options.scale&&scale!==options.scale?' (авто: исходный не помещается)':'')+' · печать 100 %</p>'+(kind==='plumbing'?'<p class="album-legend"><span style="color:#1976d2">ХВС — холодная вода</span> · <span style="color:#d32f2f">ГВС — горячая вода</span> · <span style="color:#65717c">К — канализация</span></p>':kind==='electrical'?'<p class="album-legend">Квадрат — инженерная точка · H — высота центра от пола · пунктирная трасса — кабель</p>':kind==='ceilings'?'<p class="album-legend">H — высота потолка / точки от чистого пола</p>':'')+'<svg class="print-plan" xmlns="http://www.w3.org/2000/svg" viewBox="'+[x,y,w,h].join(' ')+'" style="width:'+(w/scale)+'mm;height:'+(h/scale)+'mm;max-height:none;max-width:none" font-family="Arial,sans-serif">'+parts.join('')+'</svg>';
 }
 
 /* Physical-sheet album composer. All measured sizes are in mm, not viewport px. */

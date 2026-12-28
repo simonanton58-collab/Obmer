@@ -1,5 +1,5 @@
 /* OBMER 21 — wall editing, finish takeoff and measured service routes. */
-const routeTypes={cable:['Электрокабель','#b5821c','electrical'],cold:['Холодная вода','#2589d0','plumbing'],hot:['Горячая вода','#d04d45','plumbing'],drain:['Канализация','#696a78','plumbing']};
+const routeTypes={cable:['Электрокабель','#b5821c','electrical'],cold:['Холодная вода','#1976d2','plumbing'],hot:['Горячая вода','#d32f2f','plumbing'],drain:['Канализация','#696a78','plumbing']};
 const finishColors=['#c5af89','#84babc','#9caec9','#bca0bd','#b8be91','#d4a08b'];
 const clamp21=(v,a,b)=>Math.max(a,Math.min(b,v));
 const height21=(d,x)=>d.segments.find(v=>x>=v.from-.01&&x<=v.to+.01)?.h||s.h;

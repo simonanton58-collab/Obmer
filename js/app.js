@@ -537,9 +537,9 @@ function report(options={}){
  if(project.rooms.length>1)album.tables('OBMER · Обмерный альбом',[['Ведомость отделки объекта',finishTable(allRooms)],['Ведомость объёмов работ',workTable21(project.rooms.map(r=>r.s))]],projectInfo,'album-cover');
 
  try{project.rooms.forEach((r,j)=>{s=r.s;db.j=j;xs=-1;const m=roomModel(s),v=stats(s),saved=s.layers;s.layers={};try{
- album.plan((project.rooms.length===1?'OBMER · Обмерный альбом · ':'')+r.name+' · План',planPrintSvg(options));
+ for(const [i,sheet] of planSheetSet(options).entries())album.plan((project.rooms.length===1&&i===0?'OBMER · Обмерный альбом · ':'')+r.name+' · '+sheet.title,sheet.html);
  const tables=[['Экспликация помещений',roomTable(m)],['Высоты потолков',ceilingTable(m)],['Ведомость проёмов',openingTable(s)],...(options.engineering?[['Инженерные точки',engineeringTable(s)]]:[]),['Ведомость отделки',finishTable(m.rooms)],['Ведомость объёмов работ',workTable21([s])]];
- album.tables(r.name+' · Ведомости',tables,(project.rooms.length===1?projectInfo:'')+(v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':''));
+ album.tables((project.rooms.length===1&&options.overview===false?'OBMER · Обмерный альбом · ':'')+r.name+' · Ведомости',tables,(project.rooms.length===1?projectInfo:'')+(v?'<p class="album-metrics">Пол '+v[0].toFixed(2)+' м² · периметр '+v[1].toFixed(2)+' м · стены '+v[2].toFixed(2)+' м² · плинтус '+plinth(s).toFixed(2)+' м</p>':''));
  if(options.elev||options.photos)for(const e of pdfElevationEntries()){const attached=options.photos?photosForWall(e.i,e.inner,e.side):[];if(!options.elev&&!attached.length)continue;
  const d=elevationData(e.i,e.inner,e.side),complex=d.sv.length>6||d.opens.length>2||d.segments.length>3;for(const {i} of attached)printedPhotos.add(i);
  album.wall(r.name+' · '+e.name,elevationDrawing(e.i,e.inner,e.side),wallFinishTable21(e.i,e.inner,e.side,undefined,false),r.name+' · Развёртки стен',attached,r.name,complex);

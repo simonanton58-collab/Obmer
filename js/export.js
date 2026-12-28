@@ -47,7 +47,7 @@ if(s.closed){const spaceIds=[],model=roomModel(s),flip=p=>p.map(v=>[v[0],-v[1]])
 }if(spaceIds.length)add(`IFCRELAGGREGATES(${gid()},${own},$,$,${floor},${list(spaceIds)})`);}
 return["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');","FILE_NAME('obmer.ifc','"+new Date().toISOString().slice(0,19)+"',(''),(''),'','Obmer','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...o,"ENDSEC;","END-ISO-10303-21;"].join('\r\n')}
 function dxf(){updateAutoDimOffsets();const o=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES'];
-const L=(y,a,b)=>o.push(0,'LINE',8,y,10,a[0].toFixed(1),20,(-a[1]).toFixed(1),11,b[0].toFixed(1),21,(-b[1]).toFixed(1));
+const L=(y,a,b,aci)=>o.push(0,'LINE',8,y,...(aci?[62,aci]:[]),10,a[0].toFixed(1),20,(-a[1]).toFixed(1),11,b[0].toFixed(1),21,(-b[1]).toFixed(1));
 const fc=faces();for(const[p,q]of union(solids()))L('WALLS',p,q);
 for(const[a,b,i]of walls()){const v=fc[i];if(!v.t)L('WALLS',a,b);
 for(const q of s.o.filter(q=>q.w==i)){const p=at(a,b,q.off),e=at(a,b,q.off+q.wd),y=q.t=='d'?'DOORS':'WINDOWS';L(y,p,e);if(v.t)L(y,v.sh(p),v.sh(e))}
@@ -69,7 +69,8 @@ for(const {geom:g} of doorEntries()){L('DOOR_SWING',g.pivot,g.tip);if(g.angle>0)
 
 for(const f of s.f||[]){const q=fpts(f);q.forEach((a,i)=>L('FURNITURE',a,q[(i+1)%4]))}
 for(const z of s.ceilings||[]){for(const[a,b]of OBMERCeilings.edges(z.p))L('CEILINGS',a,b);const p=z.p[0];o.push(0,'TEXT',8,'CEILINGS',10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,100,1,'H '+z.h)}
-for(const r of engineeringRows(s)){const layer=serviceSpec(r)[2].toUpperCase(),p=r.p;if(serviceSpec(r)[2]==='electrical'){const q=[[-35,-35],[35,-35],[35,35],[-35,35]].map(v=>[p[0]+v[0],p[1]+v[1]]);q.forEach((a,i)=>L(layer,a,q[(i+1)%4]))}else o.push(0,'CIRCLE',8,layer,10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,(r.diameter||60)/2);o.push(0,'TEXT',8,layer,10,(p[0]+70).toFixed(1),20,(-p[1]).toFixed(1),40,80,1,r.kind+' H '+r.h+(r.diameter?' D '+r.diameter:''))}
-for(const r of s.routes||[]){const layer='ROUTE_'+r.kind.toUpperCase();for(let i=1;i<r.p.length;i++)L(layer,r.p[i-1],r.p[i]);if(r.p.length)o.push(0,'TEXT',8,layer,10,r.p[0][0].toFixed(1),20,(-r.p[0][1]).toFixed(1),40,80,1,r.kind+' '+(routeLength21(r)/1000).toFixed(2)+' m'+(r.diameter?' D '+r.diameter:''))}
+const waterAci=k=>k==='cold'?5:k==='hot'?1:undefined;
+for(const r of engineeringRows(s)){const aci=waterAci(r.kind),layer=aci?'PLUMBING_'+r.kind.toUpperCase():serviceSpec(r)[2].toUpperCase(),p=r.p;if(serviceSpec(r)[2]==='electrical'){const q=[[-35,-35],[35,-35],[35,35],[-35,35]].map(v=>[p[0]+v[0],p[1]+v[1]]);q.forEach((a,i)=>L(layer,a,q[(i+1)%4]))}else o.push(0,'CIRCLE',8,layer,...(aci?[62,aci]:[]),10,p[0].toFixed(1),20,(-p[1]).toFixed(1),40,(r.diameter||60)/2);o.push(0,'TEXT',8,layer,...(aci?[62,aci]:[]),10,(p[0]+70).toFixed(1),20,(-p[1]).toFixed(1),40,80,1,r.kind+' H '+r.h+(r.diameter?' D '+r.diameter:''))}
+for(const r of s.routes||[]){const layer='ROUTE_'+r.kind.toUpperCase(),aci=waterAci(r.kind);for(let i=1;i<r.p.length;i++)L(layer,r.p[i-1],r.p[i],aci);if(r.p.length)o.push(0,'TEXT',8,layer,...(aci?[62,aci]:[]),10,r.p[0][0].toFixed(1),20,(-r.p[0][1]).toFixed(1),40,80,1,r.kind+' '+(routeLength21(r)/1000).toFixed(2)+' m'+(r.diameter?' D '+r.diameter:''))}
 o.push(0,'ENDSEC',0,'EOF');return o.join('\r\n')+'\r\n'}
 
