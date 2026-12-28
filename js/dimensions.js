@@ -62,21 +62,25 @@ function openingDims(){
 }
 
 // Snap moved interior-wall ends onto nearby wall axes/intersections. Geometry remains in mm.
-function snapWallPoint(point,wall,limit=150){
- const candidates=walls().map(([a,b])=>[a,b]).concat((s.x||[]).filter(x=>x!==wall).map(x=>[x.a,x.b]));
- let best=null,bd=limit;
- for(const [a,b] of candidates){
-  const dx=b[0]-a[0],dy=b[1]-a[1],ll=dx*dx+dy*dy||1;
-  const t=Math.max(0,Math.min(1,((point[0]-a[0])*dx+(point[1]-a[1])*dy)/ll));
-  const q=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(point[0]-q[0],point[1]-q[1]);
-  if(d<bd){bd=d;best=q}
+function snapWallPoint(point,wall,limit){return closestWallSnap(point,wall,limit)?.p||point;}
+function snapInteriorWall(w,ends,limit){
+ // Compute axis intersection first. If two nearby endpoints can share it, move
+ // both to that exact point. An existing T stays on the host axis, not its edge.
+ for(const e of ends){
+  const before=w[e].slice(),other=w[e==='a'?'b':'a'],hit=closestWallSnap(before,w,limit);
+  if(hit){
+   const v=hit.v,axisEnd=before.slice(),dx=Math.abs(axisEnd[0]-other[0]),dy=Math.abs(axisEnd[1]-other[1]);
+   if(dy<dx*.2)axisEnd[1]=other[1];else if(dx<dy*.2)axisEnd[0]=other[0];
+   const q=OBMERCore.intersection(other,axisEnd,v.a,v.b),radius=Math.max(50,Math.min(180,limit??18/Math.max(.001,z)))+v.t/2;
+   if(q&&Math.hypot(q.p[0]-before[0],q.p[1]-before[1])<=radius){
+    if(hit.end&&v.wall&&Math.hypot(q.p[0]-v[hit.end][0],q.p[1]-v[hit.end][1])<=radius){
+     w[e]=q.p.slice();v.wall[hit.end]=q.p.slice();refreshWallAnchor(v.wall);continue;
+    }
+    if(q.k>=0&&q.k<=1&&!hit.end){w[e]=q.p;continue}
+   }
+   w[e]=hit.p;
+  }else{straighten(w,e);w[e]=snapWallPoint(w[e],w,limit)}
  }
- return best||point;
-}
-function snapInteriorWall(w,ends){
- if(ends.includes('a'))w.a=snapWallPoint(w.a,w);
- if(ends.includes('b'))w.b=snapWallPoint(w.b,w);
- tidy(w,ends);
  refreshWallAnchor(w);
 }
 
