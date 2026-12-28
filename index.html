@@ -380,7 +380,24 @@ db.version=APP_VERSION;db.list.forEach(o=>(o.rooms||[]).forEach(r=>{const q=r.s;
 if(!Array.isArray(db.list[db.i].rooms)||!db.list[db.i].rooms.length)db.list[db.i].rooms=[{name:'План 1',s:empty()}];
 db.j=Math.max(0,Math.min(Number(db.j)||0,db.list[db.i].rooms.length-1));
 const P=()=>db.list[db.i];s=P().rooms[db.j].s;
-function save(){P().rooms[db.j].s=s;try{localStorage.setItem('obmer-db',JSON.stringify(db))}catch(e){$('hint').textContent='Не удалось сохранить на телефоне. Сделайте резервную копию.'}}
+// Storage: IndexedDB holds the projects; the old localStorage copy is only read, never deleted.
+let idb=null,store=null,timer=0;
+const warn=()=>{$('hint').textContent='Не удалось сохранить на телефоне. Сделайте резервную копию.'};
+function flush(){clearTimeout(timer);timer=0;
+try{if(store=='idb'){const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(db,'db');t.onerror=t.onabort=warn;t.commit?.()}else if(store=='ls')localStorage.setItem('obmer-db',JSON.stringify(db))}catch(e){warn()}}
+function save(){P().rooms[db.j].s=s;if(!store)return;clearTimeout(timer);if(F.size)timer=setTimeout(flush,150);else flush()}
+addEventListener('pagehide',()=>{if(timer)flush()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)flush()});
+function openStore(){return new Promise((ok,fail)=>{const limit=setTimeout(()=>fail(new Error('timeout')),5000),r=indexedDB.open('obmer',1);
+r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onerror=()=>fail(r.error);
+r.onsuccess=()=>{const base=r.result,q=base.transaction('kv').objectStore('kv').get('db');q.onsuccess=()=>{clearTimeout(limit);ok([base,q.result])};q.onerror=()=>fail(q.error)}})}
+async function loadStore(){document.body.inert=true;
+try{const[base,saved]=await openStore();idb=base;store='idb';
+if(saved&&Array.isArray(saved.list)&&saved.list.length){db=saved;go(db.i,db.j)}else flush();
+try{localStorage.setItem('obmer-idb','1')}catch(e){}
+navigator.storage?.persist?.().catch(()=>{})}
+catch(e){let moved=false;try{moved=!!localStorage.getItem('obmer-idb')}catch(x){}
+if(moved)alert('Не удалось открыть сохранённые проекты. Изменения сейчас не сохраняются. Закройте приложение и откройте снова.');else store='ls'}
+document.body.inert=false}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
 function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];sel=dsel=xs=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
@@ -484,5 +501,5 @@ P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}<
 html+=(P().photos||[]).map(photoSvg).join('')+`<p style="white-space:pre-wrap">${esc(P().notes)}</p>`;
 if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
-norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();
+norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 </script></body></html>
