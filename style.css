@@ -69,3 +69,11 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
  #print img{display:block;margin:auto;max-height:125mm}
  #print svg{display:block;margin:auto;max-height:115mm}
 }
+
+
+@media print{
+ #print .album-head{display:flex;justify-content:space-between;border-bottom:1px solid #53606d;padding-bottom:2mm;font-size:10pt;color:#53606d}
+ #print .print-plan{display:block;max-height:none;max-width:none;margin:auto;break-inside:avoid}
+ #print .album-page h2,#print .album-elevation h2{margin:3mm 0;font-size:15pt}
+ #print .album-page p{margin:2mm 0}
+}
