@@ -3,7 +3,7 @@ const f=walls().map(([a,b,i])=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b
 f.forEach((w,i)=>{const v=f[i+1]||(s.closed?f[0]:null);if(!v)return;const cr=w.u[0]*v.u[1]-w.u[1]*v.u[0];if(Math.abs(cr)<.05)return;
 const p=w.sh(w.a),q=v.sh(v.a),k=((q[0]-p[0])*v.u[1]-(q[1]-p[1])*v.u[0])/cr,x=[p[0]+w.u[0]*k,p[1]+w.u[1]*k];if(Math.hypot(x[0]-w.b[0],x[1]-w.b[1])<=Math.max(w.t,v.t,1)*6){w.o1=x;v.o0=x}});return f}
 function solve(){const W=walls(),ax=W.map(([a,b])=>Math.abs(a[1]-b[1])<1?1:Math.abs(a[0]-b[0])<1?0:-1);
-const C=W.filter(w=>s.m[w[2]]).map(w=>[w[2],(w[2]+1)%s.p.length,s.m[w[2]]]).concat(s.d.filter(d=>d[2]));
+const C=W.filter(w=>s.m[w[2]]).map(w=>[w[2],(w[2]+1)%s.p.length,s.m[w[2]]]).concat(s.d.filter(d=>d[2]),(s.locks||[]).filter(q=>q.kind==='outer'&&W[q.i]).map(q=>[q.i,(q.i+1)%s.p.length,q.value]));
 for(let k=0;k<3000;k++){for(const[i,j,L]of C){const p=s.p[i],q=s.p[j],x=q[0]-p[0],y=q[1]-p[1],r=Math.hypot(x,y)||1,f=(r-L)/r/2;p[0]+=x*f;p[1]+=y*f;q[0]-=x*f;q[1]-=y*f}
 W.forEach(([a,b],i)=>{const n=ax[i];if(n>=0)a[n]=b[n]=(a[n]+b[n])/2})}
 return C.some(([i,j,L])=>Math.abs(len(s.p[i],s.p[j])-L)>5)}

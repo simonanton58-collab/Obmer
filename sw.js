@@ -1,6 +1,6 @@
 /* Versioned app shell: all required files must be cached before activation. */
-const C='obmer-v18.0.1-scope';
-const CORE=['./','index.html','manifest.json','style.css','js/core.js','js/drafting.js','js/rooms.js','js/state.js','js/geometry.js','js/dimensions.js','js/export.js','js/app.js','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+const C='obmer-v19.0';
+const CORE=['./','index.html','manifest.json','style.css','js/core.js','js/constraints.js','js/drafting.js','js/rooms.js','js/state.js','js/geometry.js','js/dimensions.js','js/export.js','js/app.js','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 const urls=CORE.map(path=>new URL(path,self.registration.scope).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(urls.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('obmer-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
