@@ -47,7 +47,7 @@ g.font='14px system-ui';
 for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
 g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);
 if(sel>=0){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
-const total=zone.total;let info='';if(s.closed){info=zone.error?'Расчёт помещений: '+zone.error:zone.rooms.length+' пом. · пол '+total.area.toFixed(2)+' м² · периметр '+total.perimeter.toFixed(2)+' м · стены '+total.walls.toFixed(2)+' м²'}
+const total=zone.total;let info='';if(s.closed){info=zone.error?'Расчёт помещений: '+zone.error:zone.rooms.length+' пом. · пол '+total.area.toFixed(2)+' м² · стены '+total.walls.toFixed(2)+' м²'}
 $('info').textContent=info;$('zonebar').hidden=!s.closed;$('zones').textContent='Помещения ('+zone.rooms.length+')';$('zonecolor').textContent='Зоны на плане: '+(zoneColors?'вкл':'выкл');$('zonecolor').setAttribute?.('aria-pressed',String(zoneColors));if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
 // Paint connected walls as a single silhouette. No overlapping translucent rectangles
 // or selection outlines cutting across a joined corner.
@@ -321,7 +321,7 @@ function paintRoomLabels(rooms,dimensionBoxes){
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
 function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
-function stats(r){const model=roomModel(r);return model.error?null:[model.total.area,model.total.perimeter,model.total.walls]}
+function stats(r){const model=roomModel(r);return model.error?null:[model.total.area,model.total.walls]}
 const dlg=$('dlg'),show=html=>{$('body').innerHTML=html;if(!dlg.open)dlg.showModal()};
 // Bluetooth rangefinder bridge. It discovers GATT services and exposes raw notifications;
 // proprietary payload decoding is deliberately kept separate until a device protocol is verified.
@@ -379,10 +379,10 @@ function projects(){show('<b>Объекты</b>'+db.list.map((o,i)=>`<button dat
 `<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
 $('notes').oninput=()=>{P().notes=$('notes').value;save()}}
 const zoneColorNames=['Синий','Зелёный','Лиловый','Янтарный','Розовый','Бирюзовый','Оливковый','Фиолетовый'];
-const roomNumbers=r=>[r.area,r.perimeter,r.volume,r.walls];
+const roomNumbers=r=>[r.area,r.volume,r.walls];
 function roomTable(model){
  if(model.error)return '<p>'+esc(model.error)+'</p>';
- const head='<tr><th>Помещение</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th></tr>';
+ const head='<tr><th>Помещение</th><th>Пол, м²</th><th>Объём, м³</th><th>Стены, м²</th></tr>';
  const rows=model.rooms.map(r=>'<tr><td>'+esc(r.name)+'<br><small>H '+r.height+' мм</small></td>'+roomNumbers(r).map(v=>'<td>'+v.toFixed(2)+'</td>').join('')+'</tr>').join('');
  return '<div class="zone-table"><table>'+head+rows+'<tr><th>Итого</th>'+roomNumbers(model.total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>';
 }
@@ -404,7 +404,7 @@ function roomEditor(index){
 $('zones').onclick=roomList;$('zonecolor').onclick=()=>{zoneColors=!zoneColors;draw()};
 function summary(){
  const models=P().rooms.map(r=>({name:r.name,model:roomModel(r.s)})),total=OBMERRooms.totals(models.flatMap(r=>r.model.rooms)),incomplete=models.some(r=>r.model.error);
- show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="4">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<button id="pdf">PDF-отчёт</button>');
+ show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Объём, м³</th><th>Стены, м²</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="3">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<button id="pdf">PDF-отчёт</button>');
  $('pdf').onclick=report
 }
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
@@ -442,7 +442,7 @@ $('pback').onclick=photos;$('pundo').onclick=()=>{f.lines.pop();save();photo(k)}
 $('pfile').onchange=async()=>{const file=$('pfile').files[0];$('pfile').value='';if(!file)return;const im=await createImageBitmap(file),k=Math.min(1,1000/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
 (P().photos=P().photos||[]).push({img:cv.toDataURL('image/jpeg',.7),W:cv.width,H:cv.height,lines:[]});save();photos()};
 function report(){dlg.close();const j0=db.j,root=document.documentElement,theme=root.dataset.theme;root.dataset.theme='light';let html=`<h2>${esc(P().name)}</h2>`;
-P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², периметр ${v[1].toFixed(2)} м, стены ${v[2].toFixed(2)} м²</p>`:'')+roomTable(roomModel(s))+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
+P().rooms.forEach((r,j)=>{go(db.i,j);const v=stats(s);html+=`<h3>${esc(r.name)}</h3><img src="${c.toDataURL()}">`+(v?`<p>Пол ${v[0].toFixed(2)} м², стены ${v[1].toFixed(2)} м²</p>`:'')+roomTable(roomModel(s))+walls().map((w,i)=>s.o.some(o=>o.w==i)||(s.e||[]).some(e=>e.w==i)?`<h4>Стена ${i+1}</h4>`+elevation(i):'').join('')});
 html+=(P().photos||[]).map(photoSvg).join('')+`<p style="white-space:pre-wrap">${esc(P().notes)}</p>`;
 if(theme)root.dataset.theme=theme;else delete root.dataset.theme;go(db.i,j0);$('print').innerHTML=html;setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
