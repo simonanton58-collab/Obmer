@@ -121,7 +121,7 @@ if(xm){
  draftMarker=hit.v?hit:null;
  if(!a){xm=[q,hit.v?.outer];return draw(hit.v?draftSnapName(hit)+' — выберите конец стены.':undefined)}
  if(len(a,q)<50)return draw('Слишком коротко. Нажмите дальше от начала.');
- snapshot();s.x.push({a:a.slice(),b:q.slice(),t:100,w:xm[1]});
+ snapshot();s.x.push({a:a.slice(),b:q.slice(),t:projectDefaults224().innerT,w:xm[1]});
  if(!geometryOK()){s=rollbackSnapshot();return draw('Стена слишком короткая после привязки. Выберите другую точку.')}
  xm=null;return pick(s.x.length-1)
 }
@@ -452,7 +452,7 @@ function bleDialog(){
 }
 $('bt').onclick=bleDialog;
 function projects(){show('<b>Объекты</b>'+db.list.map((o,i)=>`<button data-o="${i}">${i==db.i?'✓ ':''}${esc(o.name)}</button>`).join('')+
-`<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
+`<div class="row"><button data-a="new">+ Объект</button><button data-a="name">Имя</button><button data-a="del">Удалить</button></div><button data-a="defaults">Настройки и шаблоны</button><label for="notes">Заметки по объекту</label><textarea id="notes" rows="4">${esc(P().notes)}</textarea><div class="row"><button data-a="out">Сохранить копию</button><button data-a="in">Загрузить копию</button></div>`);
 $('notes').oninput=()=>{P().notes=$('notes').value;save()}}
 const zoneColorNames=['Синий','Зелёный','Лиловый','Янтарный','Розовый','Бирюзовый','Оливковый','Фиолетовый'];
 const roomNumbers=r=>[r.area,r.perimeter,r.volume,r.walls,r.plinth];
@@ -493,14 +493,14 @@ function roomEditor(index){
 $('zones').onclick=roomList;$('zonecolor').onclick=()=>{zoneColors=!zoneColors;draw()};
 function summary(){
  const models=P().rooms.map(r=>({name:r.name,model:roomModel(r.s)})),total=OBMERRooms.totals(models.flatMap(r=>r.model.rooms)),incomplete=models.some(r=>r.model.error);
- show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="5">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<b>Ведомость отделки</b>'+finishTable(models.flatMap(r=>r.model.rooms))+'<h3>Ведомость объёмов работ</h3>'+workTable21(P().rooms.map(r=>r.s))+'<div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="'+(db.plank||2500)+'" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="'+(db.res??5)+'" style="width:100%"></label></div><div id="pout"></div><button id="pdf">PDF-отчёт</button>');
- $('pdf').onclick=printOptions;$('plen').onchange=$('pres').onchange=planks;planks()
+ show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="5">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<b>Ведомость отделки</b>'+finishTable(models.flatMap(r=>r.model.rooms))+'<h3>Ведомость объёмов работ</h3>'+workTable21(P().rooms.map(r=>r.s))+'<div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="'+(db.plank||2500)+'" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="'+(db.res??5)+'" style="width:100%"></label></div><div id="pout"></div><button id="materials224">Ведомость материалов</button><button id="pdf">PDF-отчёт</button>');
+ $('materials224').onclick=materialsDialog224;$('pdf').onclick=printOptions;$('plen').onchange=$('pres').onchange=planks;planks()
 }
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
 $('rooms').onchange=()=>go(db.i,+$('rooms').value);
-$('room').onclick=()=>{const n=prompt('Название нового плана (комнаты)','План '+(P().rooms.length+1));if(!n)return;P().rooms.push({name:n,s:empty()});go(db.i,P().rooms.length-1)};
+$('room').onclick=()=>{const n=prompt('Название нового плана (комнаты)','План '+(P().rooms.length+1));if(!n)return;P().rooms.push({name:n,s:emptyPlan224()});go(db.i,P().rooms.length-1)};
 $('body').onclick=e=>{const d=e.target.dataset;if(d.o!==undefined){go(+d.o,0);dlg.close()}
-if(d.a=='new'){const n=prompt('Название объекта');if(n){db.list.push(obj(n));go(db.list.length-1,0);projects()}}
+if(d.a=='new')newProjectDialog224();if(d.a=='defaults')defaultsDialog224();
 if(d.a=='name'){const n=prompt('Новое название',P().name);if(n){P().name=n;save();bar();projects()}}
 if(d.a=='del'){if(!confirm('Удалить объект «'+P().name+'» со всеми планами?'))return;db.list.splice(db.i,1);if(!db.list.length)db.list.push(obj('Объект 1'));go(0,0);projects()}
 if(d.a=='out'){saveFile(JSON.stringify(db),'OBMER-backup.json','application/json')}
@@ -548,6 +548,7 @@ function report(options={}){
  }finally{s.layers=saved}});
  if(options.photos){const unlinked=(project.photos||[]).map((f,i)=>({f,i})).filter(({i})=>!printedPhotos.has(i));if(unlinked.length)album.photos('Прочие фотографии',unlinked)}
  }finally{s=original;db.j=j0;xs=x0}
+ if(options.materials)album.tables('Ведомость материалов',[['Закупка по объекту',materialsTable224(project.rooms.map(r=>r.s))]]);
  $('print').innerHTML=album.render();setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
 // 3D view: walls are prisms built from the plan, drawn back to front.

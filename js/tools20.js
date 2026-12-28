@@ -1,7 +1,7 @@
 /* OBMER v20 UI adapters, independent of the existing drawing tools. */
 let tool20=null, serviceHits=[];
 const layerOn=k=>OBMERProject.visible(s,k);
-const serviceSpec=e=>{const base=OBMERProject.services[OBMERProject.kind(e)];return [base[0],symbol22(e).abbr,base[2],base[3]]};
+const serviceSpec=e=>{const base=OBMERProject.services[OBMERProject.kind(e)];return [base[0],symbol22(e).abbr,base[2],serviceHeight224(OBMERProject.kind(e),base[3])]};
 const serviceOptions=(kind='socket')=>Object.entries(OBMERProject.services).map(([k,v])=>'<option value="'+k+'"'+(kind===k?' selected':'')+'>'+v[0]+'</option>').join('');
 function ceilingValidation(plan,geometry){if(!(plan.ceilings||[]).length)return null;const m=geometry||OBMERRooms.detect(plan);return m.error||OBMERCeilings.assign(m.rooms,plan.ceilings).error}
 function saveCeilingZone(zone,index=-1){
