@@ -47,12 +47,12 @@ const boxes=[],segs=[],queue=[];
 const along=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],SPOTS=[.5,.35,.65,.2,.8];
 const hits=(box,[A,B])=>{let t0=0,t1=1;for(let k=0;k<2;k++){const d=B[k]-A[k];if(Math.abs(d)<1e-9){if(A[k]<=box[k]||A[k]>=box[k+2])return false;continue}
 const u=(box[k]-A[k])/d,v=(box[k+2]-A[k])/d;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}return t0<t1};
-const dimLabel=(value,spots,col,angle=0,room=1e9,own=null)=>queue.push({value,spots,col,angle,room,own});
+const dimLabel=(value,spots,col,angle=0,room=1e9,own=null)=>{const entry={value,spots,col,angle,room,own};if(own?.d?.kind==='furnitureGap')queue.unshift(entry);else queue.push(entry)};
 function placeLabels(){labels=[];for(const[p,q]of outline)segs.push([scr(p),scr(q)]);for(const[a,b]of walls())segs.push([scr(a),scr(b)]);
 for(let{value,spots,col,angle,room,own}of queue){const txt=String(value);g.font='12px system-ui';const bw=g.measureText(txt).width+10;
 if(angle>Math.PI/2+.01)angle-=Math.PI;else if(angle<=-Math.PI/2+.01)angle+=Math.PI;
 const c1=Math.abs(Math.cos(angle)),s1=Math.abs(Math.sin(angle)),W1=bw*c1+18*s1,H1=bw*s1+18*c1;
-const base=spots[0],n=[-Math.sin(angle),Math.cos(angle)];const candidates=spots.concat([14,-14,28,-28,42,-42,56,-56,70,-70].flatMap(d=>spots.map(p=>[p[0]+n[0]*d/z,p[1]+n[1]*d/z])));
+const base=spots[0],n=[-Math.sin(angle),Math.cos(angle)];const candidates=spots.concat([14,-14,28,-28,42,-42,56,-56,70,-70].flatMap(d=>spots.map(p=>[p[0]+n[0]*d/z,p[1]+n[1]*d/z])));if(own?.d?.kind==='furnitureGap')for(const along of [24,-24,42,-42,60,-60])for(const offset of [0,20,-20])candidates.push([base[0]+(Math.cos(angle)*along+n[0]*offset)/z,base[1]+(Math.sin(angle)*along+n[1]*offset)/z]);
 for(const p of candidates){const q=scr(p),box=[q[0]-W1/2,q[1]-H1/2,q[0]+W1/2,q[1]+H1/2];
 if(box[0]<1||box[1]<1||box[2]>W-1||box[3]>H-1||boxes.some(o=>box[0]<o[2]&&box[2]>o[0]&&box[1]<o[3]&&box[3]>o[1])||segs.some(x=>(x[2]!==own||own===null)&&hits(box,x)))continue;
 boxes.push(box);if(own)labels.push({box,dim:{...own.d}});if(p!==base&&Math.hypot(p[0]-base[0],p[1]-base[1])*z>12){g.strokeStyle=col;g.lineWidth=.8;g.beginPath();g.moveTo(...scr(base));g.lineTo(...q);g.stroke()}g.save();g.translate(q[0],q[1]);g.rotate(angle);g.textAlign='center';g.textBaseline='middle';g.fillStyle=css('--bg');g.fillRect(-bw/2,-9,bw,18);g.strokeStyle=col;g.lineWidth=.8;g.strokeRect(-bw/2,-9,bw,18);g.fillStyle=col;g.fillText(txt,0,0);g.restore();break}}}
@@ -66,7 +66,7 @@ const paintDim=(d,col,width=1.2)=>{
  g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();
  g.moveTo(A[0]-n[0],A[1]-n[1]);g.lineTo(A[0]+n[0],A[1]+n[1]);
  g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
- dimLabel((OBMERLocks.has(s.locks,constraintFor(d))?'🔒 ':'')+d.value,[q.mid,...SPOTS.slice(1).map(t=>along(q.a,q.b,t))],col,Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]),l,own);
+ dimLabel((d.fixed||OBMERLocks.has(s.locks,constraintFor(d))?'🔒 ':'')+d.value,[q.mid,...SPOTS.slice(1).map(t=>along(q.a,q.b,t))],col,(d.kind==='furnitureGap'&&d.distance===0?(d.axis?Math.PI/2:0):Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0])),l,own);
 };
 if(layerOn('dimensions')){for(const d of outerWallDims().sort((a,b)=>Number(b.id.startsWith('o2:'))-Number(a.id.startsWith('o2:'))))paintDim(d,d.id[0]=='o'?css('--ink'):css('--accent'));
 for(const d of innerWallDims())paintDim(d,css('--accent'));
@@ -99,6 +99,7 @@ g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of outlin
 if(layerOn('openings'))for(const w of s.x)for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}
 if(layerOn('furniture'))drawFurniture(segs);else $('furn').hidden=true;
 if(layerOn('openings'))drawDoorSwings(segs,dimLabel,css);
+if(layerOn('dimensions')&&layerOn('furniture')&&layerOn('furnitureDimensions')&&fs>=0){for(const r of engineeringRows(s))if(layerOn(serviceSpec(r)[2])){const [x,y]=scr(r.p);boxes.push([x-12,y-10,x+12,y+10])}for(const d of furnitureDims(outline))paintDim(d,d.targetKind==='service'?'#087b9e':css('--accent'),1.4)}
 placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;paintEngineering();if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
@@ -651,30 +652,30 @@ const fbox=(o,u0,u1,v0,v1,t=[u0,u1])=>{const a=o.r*Math.PI/180,co=Math.cos(a),si
 function fturn(o){if(o.k=='table'||o.k=='chair')return;let best=350,r=null;
 for(const[a,b,half]of walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2])))for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k,p=[o.x,o.y];if(p[m]<Math.min(a[m],b[m])||p[m]>Math.max(a[m],b[m]))continue;
 const off=p[k]-(a[k]+b[k])/2,gapTo=Math.abs(off)-half-o.d/2;if(gapTo<best){best=gapTo;r=k?(off>0?0:180):(off>0?270:90)}}
-if(r!==null)o.r=r}
+if(r!==null&&!o.fixed?.x&&!o.fixed?.y)o.r=r}
 function drawFurniture(segs){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);if(!(s.f||[])[fs])fs=-1;
 (s.f||[]).forEach((o,i)=>{const q=fpts(o).map(scr),col=css(i==fs?'--accent':'--muted');g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle=css('--panel');g.fill();g.strokeStyle=col;g.lineWidth=i==fs?3:1.2;g.stroke();
 q.forEach((p,j)=>segs.push([p,q[(j+1)%4]]));const b=fpts(o,0,-o.d/2+Math.min(80,o.d/5)).map(scr);g.beginPath();g.moveTo(...b[0]);g.lineTo(...b[1]);g.stroke();
 g.font='11px system-ui';g.textAlign='center';g.fillStyle=col;const n=FURN[o.k]?.[0]||'Предмет';if(g.measureText(n).width<Math.max(o.w,o.d)*z-6){const c0=scr([o.x,o.y]);g.save();g.translate(...c0);if((o.r%180==0)!=(o.w>=o.d))g.rotate(-Math.PI/2);g.fillText(n,0,4);g.restore()}});
 $('furn').hidden=fs<0}
-function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fm').innerHTML=Object.keys(MATS).map(n=>`<option value="${n}">${n||'Материал'}</option>`).join('');$('fm').value=o.m||'';draw('Тяните предмет пальцем. У стены он прижмётся сам.')}
+function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fm').innerHTML=Object.keys(MATS).map(n=>`<option value="${n}">${n||'Материал'}</option>`).join('');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
 function fsnap(o){const q=fpts(o),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),box=[[Math.min(...X),Math.max(...X)],[Math.min(...Y),Math.max(...Y)]],best=[151,151];
 const lines=walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2]));
 for(const[a,b,half]of lines)for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k;if(box[m][1]<Math.min(a[m],b[m])||box[m][0]>Math.max(a[m],b[m]))continue;
 const at_=(a[k]+b[k])/2;for(const[edge,face]of[[box[k][0],at_+half],[box[k][1],at_-half]]){const d=face-edge;if(Math.abs(d)<Math.abs(best[k]))best[k]=d}}
-if(Math.abs(best[0])<=150)o.x=Math.round(o.x+best[0]);if(Math.abs(best[1])<=150)o.y=Math.round(o.y+best[1])}
+if(!o.fixed?.x&&Math.abs(best[0])<=150)o.x=Math.round(o.x+best[0]);if(!o.fixed?.y&&Math.abs(best[1])<=150)o.y=Math.round(o.y+best[1])}
 $('mebel').onclick=()=>{tool20=null;s.layers={...s.layers,furniture:true};draftAction=null;xm=null;draw();show('<b>Мебель и сантехника</b><div class="grid2">'+Object.entries(FURN).map(([k,v])=>`<button data-m="${k}">${v[0]}</button>`).join('')+'</div>');
 dlg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const[n,w,d,h]=FURN[b.dataset.m];dlg.close();snapshot();xm=dm=null;s.f.push({k:b.dataset.m,x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,w,d,h,r:0});fpick(s.f.length-1)})};
 for(const[id,key]of[['fw','w'],['fd','d'],['fh','h']])$(id).onchange=()=>{const v=+$(id).value;if(fs<0||!(v>=50&&v<=10000))return draw('Размер от 50 до 10000 мм.');snapshot();s.f[fs][key]=v;draw()};
 $('fm').onchange=()=>{snapshot();s.f[fs].m=$('fm').value;draw()};
 $('frot').onclick=()=>{snapshot();s.f[fs].r=(s.f[fs].r+90)%360;fsnap(s.f[fs]);draw()};
-$('fcopy').onclick=()=>{snapshot();const o=s.f[fs];s.f.push({...o,x:o.x+200,y:o.y+200});fpick(s.f.length-1)};
+$('fcopy').onclick=()=>{snapshot();const o=s.f[fs];const copy={...o,x:o.x+200,y:o.y+200};delete copy.fixed;s.f.push(copy);fpick(s.f.length-1)};
 $('fdel').onclick=()=>{snapshot();s.f.splice(fs,1);fs=-1;draw()};
 {const tap0=tap;tap=e=>{if(layerOn('furniture')&&!xm&&!dm&&!draftAction){const p=xy(e);for(let i=s.f.length-1;i>=0;i--)if(fhit(s.f[i],p))return fpick(i)}if(fs>=0){fs=-1;draw()}tap0(e)}}
 {const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
 c.onpointerdown=e=>{const p=xy(e),o=s.f[fs];if(!F.size&&!fdrag&&o&&!xm&&!dm&&!draftAction&&fhit(o,p)){c.setPointerCapture(e.pointerId);fdrag={id:e.pointerId,o,p,x:o.x,y:o.y,moved:false};return}down(e)};
-c.onpointermove=e=>{if(!fdrag||e.pointerId!=fdrag.id)return move(e);const p=xy(e),dx=p[0]-fdrag.p[0],dy=p[1]-fdrag.p[1];if(!fdrag.moved){if(Math.hypot(dx,dy)<8)return;snapshot();fdrag.moved=true}fdrag.o.x=Math.round((fdrag.x+dx/z)/10)*10;fdrag.o.y=Math.round((fdrag.y+dy/z)/10)*10;draw()};
-c.onpointerup=e=>{if(!fdrag||e.pointerId!=fdrag.id)return up(e);if(fdrag.moved){fturn(fdrag.o);fsnap(fdrag.o);draw()}fdrag=null};
+c.onpointermove=e=>{if(!fdrag||e.pointerId!=fdrag.id)return move(e);const p=xy(e),dx=p[0]-fdrag.p[0],dy=p[1]-fdrag.p[1];if(!fdrag.moved){if(Math.hypot(dx,dy)<8)return;snapshot();fdrag.moved=true}if(!fdrag.o.fixed?.x)fdrag.o.x=Math.round((fdrag.x+dx/z)/10)*10;if(!fdrag.o.fixed?.y)fdrag.o.y=Math.round((fdrag.y+dy/z)/10)*10;draw()};
+c.onpointerup=e=>{if(!fdrag||e.pointerId!=fdrag.id)return up(e);if(fdrag.moved){if(!fdrag.o.fixed?.x&&!fdrag.o.fixed?.y){fturn(fdrag.o);fsnap(fdrag.o)}draw()}fdrag=null};
 c.onpointercancel=e=>{if(fdrag&&e.pointerId==fdrag.id){fdrag=null;return}cancel(e)}}
 // Windows and doors: tap to select, drag the ends to stretch, drag the middle to move.
 let os=-1,odrag=null,labels=[];
@@ -732,7 +733,7 @@ snapshot();q.set({off:Math.round(off),wd:Math.round(wd)});if(lockConflict()){s=r
 function askOpening(dim,q){const title=q.mode=='width'?`Ширина: ${q.name.toLowerCase()}`:`${q.name}: расстояние`;
 show(`<b>${title}</b><label for="dv">Новое значение, мм</label><input id="dv" type="number" inputmode="numeric" value="${dim.value}"><button id="dok">Изменить</button>`);
 $('dok').onclick=()=>{const v=Math.round(+$('dv').value);if(!(v>=0))return;const err=applyOpening(q,v,v-dim.value);dlg.close();draw();if(err)alert(err)}}
-function askDim(dim){if(dim.kind==='innerLength'){const w=s.x[dim.wall];if(!w)return;pick(dim.wall,dim.side||1);$('xl').focus?.();return draw('Измените длину выбранной грани и нажмите «Применить».')}const q=openingDim(dim);if(q)return askOpening(dim,q);const k=Math.abs(dim.b[0]-dim.a[0])>Math.abs(dim.b[1]-dim.a[1])?0:1,first=dim.a[k]<dim.b[k]?'a':'b',names=k?['верхнюю','нижнюю']:['левую','правую'];
+function askDim(dim){if(dim.kind==='furnitureGap')return furnitureDimDialog(dim);if(dim.kind==='innerLength'){const w=s.x[dim.wall];if(!w)return;pick(dim.wall,dim.side||1);$('xl').focus?.();return draw('Измените длину выбранной грани и нажмите «Применить».')}const q=openingDim(dim);if(q)return askOpening(dim,q);const k=Math.abs(dim.b[0]-dim.a[0])>Math.abs(dim.b[1]-dim.a[1])?0:1,first=dim.a[k]<dim.b[k]?'a':'b',names=k?['верхнюю','нижнюю']:['левую','правую'];
 show(`<b>Расстояние</b><label for="dv">Новое значение, мм</label><input id="dv" type="number" inputmode="numeric" value="${dim.value}"><button data-s="${first}">Двигать ${names[0]} стену</button><button data-s="${first=='a'?'b':'a'}">Двигать ${names[1]} стену</button>`+(constraintFor(dim)?'<button id="dimlock">'+(OBMERLocks.has(s.locks,constraintFor(dim))?'Снять фиксацию':'Фиксировать размер')+'</button>':''));
 if(constraintFor(dim))$('dimlock').onclick=()=>{dlg.close();lockCurrent(constraintFor(dim))};
 dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=Math.round(+$('dv').value);if(!(v>0))return;const err=moveWall(dim,b.dataset.s,v);dlg.close();sel=xs=os=-1;fit();draw(err||'Стена передвинута. Кнопка ↶ вернёт назад.');if(err)alert(err)})}
@@ -846,7 +847,7 @@ function doorDragHit(p){
 }
 function installDoorDrag(){
  const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel,oldTap=tap;
- tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
+ tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20&&labelAt(xy(e))?.dim.kind==='furnitureGap')return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
  c.oncontextmenu=e=>e.preventDefault();
  c.onpointerdown=e=>{
   const p=xy(e);
@@ -856,7 +857,7 @@ function installDoorDrag(){
    F.set(first.id,first.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;
   }
   if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')){
-   const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
+   if(labelAt(p)?.dim.kind==='furnitureGap')return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
   }
   down(e);
  };
@@ -875,6 +876,38 @@ function installDoorDrag(){
  };
  c.onpointercancel=e=>{if(doorDrag?.id===e.pointerId){const d=doorDrag;doorDrag=null;if(d.saved)s=rollbackSnapshot();draw();return}cancel(e)};
 }
+
+
+// Furniture dimensions only for the active object; reference true plan contours.
+function furnitureDims(outline=union(solids())){
+ const o=s.f?.[fs];if(!o)return [];
+ const segs=[];
+ if(layerOn('walls')){for(const edge of outline)segs.push({edge,name:'Стена',kind:'wall'});for(const w of faces())if(!w.t)segs.push({edge:[w.a,w.b],name:'Стена',kind:'wall'})}
+ s.f.forEach((v,i)=>{if(v!==o)for(const edge of OBMERFurnitureDims.edges(fpts(v)))segs.push({edge,name:FURN[v.k]?.[0]||'Мебель',kind:'furniture'})});
+ const result=OBMERFurnitureDims.gaps(fpts(o),segs,[o.x,o.y]).map(d=>({...d,id:'furn:'+fs+':'+d.axis+':'+d.dir,kind:'furnitureGap',item:fs,value:Math.round(d.distance),fixed:!!o.fixed?.[d.axis?'y':'x']}));
+ if(layerOn('plumbing')&&['bath','shower','wc','sink','washer','kitchen','radiator'].includes(o.k)){
+  const center=[o.x,o.y],room=roomModel(s).rooms.find(r=>OBMERRooms.contains(r,center)),rows=engineeringRows(s).filter(r=>['cold','hot','drain'].includes(r.kind)&&(!room||OBMERRooms.contains(room,r.p)||[room.outer,...room.holes].some(ring=>OBMERFurnitureDims.edges(ring).some(([a,b])=>(OBMERDraft.project(r.p,a,b)?.d??Infinity)<=2))));rows.sort((a,b)=>Math.hypot(a.p[0]-o.x,a.p[1]-o.y)-Math.hypot(b.p[0]-o.x,b.p[1]-o.y));
+  const service=rows[0];if(service){const p=service.p,corner=[p[0],center[1]];for(let k=0;k<2;k++){
+   const a=k?corner:center,b=k?p:corner,delta=b[k]-a[k],distance=Math.abs(delta);
+   result.push({a,b,ea:a,eb:b,axis:k,dir:Math.sign(delta)||1,distance,value:Math.round(distance),target:serviceSpec(service)[0]+' (центр)',targetKind:'service',id:'furn:'+fs+':service:'+k,kind:'furnitureGap',item:fs,fixed:!!o.fixed?.[k?'y':'x']})
+  }}
+ }
+ return result;
+}
+function editFurnitureDistance(d,value){
+ const o=s.f?.[d.item],key=d.axis?'y':'x';if(!o||!Number.isFinite(value)||value<0||value>1e6)return 'Введите расстояние от 0 до 1 000 000 мм.';
+ if(o.fixed?.[key])return 'Снимите фиксацию по '+key.toUpperCase()+'.';
+ const current=furnitureDims().find(v=>v.id===d.id);if(!current)return 'Размер изменился. Выберите его заново.';
+ snapshot();o[key]+=current.dir*(current.distance-value);draw('Предмет перемещён точно по размеру.');return '';
+}
+function toggleFurnitureAxis(i,axis){const o=s.f?.[i];if(!o)return;const key=axis?'y':'x';snapshot();o.fixed={...o.fixed,[key]:!o.fixed?.[key]};draw(o.fixed[key]?'Положение по '+key.toUpperCase()+' зафиксировано.':'Фиксация снята.')}
+function furnitureDimDialog(d){
+ const o=s.f?.[d.item];if(!o)return;const key=d.axis?'y':'x',locked=!!o.fixed?.[key];
+ show('<b>Расстояние · '+esc(d.target)+'</b><label>Размер, мм<input id="fdv" type="number" inputmode="numeric" min="0" value="'+d.value+'"></label><button id="fdok" '+(locked?'disabled':'')+'>Переместить предмет</button><button id="fdlock">'+(locked?'Снять фиксацию':'Фиксировать положение')+' по '+key.toUpperCase()+'</button>');
+ $('fdok').onclick=()=>{const v=$('fdv').value;if(v==='')return;const err=editFurnitureDistance(d,Number(v));if(err)return alert(err);dlg.close()};
+ $('fdlock').onclick=()=>{toggleFurnitureAxis(d.item,d.axis);dlg.close()};
+}
+$('flocks').onclick=()=>{const o=s.f?.[fs];if(!o)return;show('<b>Фиксации предмета</b><button id="flx">'+(o.fixed?.x?'Снять фиксацию':'Фиксировать')+' X</button><button id="fly">'+(o.fixed?.y?'Снять фиксацию':'Фиксировать')+' Y</button>');$('flx').onclick=()=>{toggleFurnitureAxis(fs,0);dlg.close()};$('fly').onclick=()=>{toggleFurnitureAxis(fs,1);dlg.close()}};
 
 initTools20();installDoorDrag();norm();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 

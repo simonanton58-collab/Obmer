@@ -95,9 +95,10 @@ let autoDimOffsets={};
 function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
 function updateAutoDimOffsets(){autoDimOffsets={}}
 function dimLayout(d){
- const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
+ const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=dx===0&&dy===0&&d.kind==='furnitureGap'?(d.axis?[1,0]:[0,1]):[-dy/l,dx/l];
  const off=(Number(s.dimOffsets?.[d.id])||0)+(Number(autoDimOffsets[d.id])||0),shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off];
  const a=shift(d.a),b=shift(d.b),mid=[(a[0]+b[0])/2+n[0]*(d.labelOffset||0),(a[1]+b[1])/2+n[1]*(d.labelOffset||0)];
  return{a,b,ea:d.ea||d.a,eb:d.eb||d.b,mid,n,off};
 }
 function hitDimension(){return null} // gesture is handled by the label pointer controller below
+
