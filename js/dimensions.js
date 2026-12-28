@@ -3,9 +3,9 @@ const W=walls(),out=[],k=1/(z||.06),n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q
 for(const[a,b,i]of W){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<50)continue;
 const u=[(b[0]-a[0])/L,(b[1]-a[1])/L],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t??0;
 const cuts=[0,L],anchors=[];for(const o of s.o.filter(o=>o.w===i))cuts.push(Math.max(0,Math.min(L,o.off)),Math.max(0,Math.min(L,o.off+o.wd)));
-for(const [idx,x] of (s.x||[]).entries())for(const p of[x.a,x.b]){const d=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];if(d>1&&d<L-1&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<35){cuts.push(d);anchors.push({d,idx})}}
+for(const [idx,x] of (s.x||[]).entries())for(const [end,p] of [['a',x.a],['b',x.b]]){const d=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];if(d>1&&d<L-1&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<35){cuts.push(d);anchors.push({d,idx,end})}}
 const q=OBMERCore.dimensionCuts(cuts,L);
-const add=(id,from,to,off)=>{const p=at(a,b,from),e=at(a,b,to),sh=(v,d)=>[v[0]+nv[0]*d,v[1]+nv[1]*d];out.push({id,a:sh(p,off),b:sh(e,off),ea:sh(p,t+4*k),eb:sh(e,t+4*k),value:Math.round(to-from),targetA:anchors.find(q=>Math.abs(q.d-from)<1)?.idx,targetB:anchors.find(q=>Math.abs(q.d-to)<1)?.idx})};
+const add=(id,from,to,off)=>{const p=at(a,b,from),e=at(a,b,to),sh=(v,d)=>[v[0]+nv[0]*d,v[1]+nv[1]*d];out.push({id,a:sh(p,off),b:sh(e,off),ea:sh(p,t+4*k),eb:sh(e,t+4*k),value:Math.round(to-from),from,to,wallLength:L,baseWall:i,anchorA:anchors.find(q=>Math.abs(q.d-from)<1),anchorB:anchors.find(q=>Math.abs(q.d-to)<1),targetA:anchors.find(q=>Math.abs(q.d-from)<1)?.idx,targetB:anchors.find(q=>Math.abs(q.d-to)<1)?.idx})};
 const chain=q.length>2;if(chain)q.slice(1).forEach((v,j)=>add('c2:'+i+':'+j,q[j],v,t+20*k));
 add('o2:'+i,0,L,t+(chain?44:20)*k)}
 return out;

@@ -42,8 +42,8 @@
   for(const o of plan.o||[]){const a=P[o.w],b=P[(o.w+1)%P.length],u=a&&b&&unit(a,b);if(!u)continue;const ht=o.ht??(o.t==='d'?2100:1400),sill=o.sill??(o.t==='d'?0:900);
    out.push({a:add(a,u,o.off),b:add(a,u,o.off+o.wd),ht,sill,door:o.t==='d'||sill===0});
   }
-  for(const w of plan.x||[]){const u=unit(w.a,w.b);if(!u)continue;const n=[-u[1],u[0]];for(const [off,wd] of w.o||[])for(const side of [-1,1]){
-   const a=add(w.a,n,side*w.t/2);out.push({a:add(a,u,off),b:add(a,u,off+wd),ht:Math.min(2100,h),sill:0,door:true});
+  for(const w of plan.x||[]){const u=unit(w.a,w.b);if(!u)continue;const n=[-u[1],u[0]];for(const [off,wd,ht=2100] of w.o||[])for(const side of [-1,1]){
+   const a=add(w.a,n,side*w.t/2);out.push({a:add(a,u,off),b:add(a,u,off+wd),ht:Math.min(ht,h),sill:0,door:true});
   }}
   return out;
  }

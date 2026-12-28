@@ -5,7 +5,7 @@ try{const v=JSON.parse(localStorage.getItem('obmer'));if(OBMERCore.validDatabase
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
 const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-const norm=()=>{s.schema=2;s.units='mm';s.meta=s.meta||{name:'',notes:''};s.d=Array.isArray(s.d)?s.d:[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.f=s.f||[];s.dimOffsets=s.dimOffsets||{};s.m=(s.m||[]).slice(0,walls().length).map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v);s.d=s.d.filter(d=>Array.isArray(d)&&s.p[d[0]]&&s.p[d[1]]&&d[0]!==d[1]&&Number.isFinite(d[2]))};
+const norm=()=>{s.schema=2;s.locks=Array.isArray(s.locks)?s.locks.filter(OBMERLocks.valid):[];s.units='mm';s.meta=s.meta||{name:'',notes:''};s.d=Array.isArray(s.d)?s.d:[];s.o=s.o||[];s.h=s.h||2700;s.t=s.t??200;s.tw=s.tw||[];s.x=s.x||[];s.e=s.e||[];s.f=s.f||[];s.dimOffsets=s.dimOffsets||{};s.m=(s.m||[]).slice(0,walls().length).map((v,i)=>v===true?len(s.p[i],s.p[(i+1)%s.p.length]):v);s.d=s.d.filter(d=>Array.isArray(d)&&s.p[d[0]]&&s.p[d[1]]&&d[0]!==d[1]&&Number.isFinite(d[2]))};
 function recordHistory(serial){historyFuture=future.slice();future=[];hist.push(serial);if(hist.length>100)hist.shift()}
 const snapshot=()=>recordHistory(JSON.stringify(s));
 function rollbackSnapshot(){const old=hist.pop();future=historyFuture.slice();return JSON.parse(old)}
