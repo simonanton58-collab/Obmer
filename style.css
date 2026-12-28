@@ -51,3 +51,5 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
   #room,#sum,#photos{padding-inline:5px}
   .top button,.bar button{font-size:13px}
 }
+
+@media screen{footer .bar{grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,minmax(30px,.62fr))}.bar button:disabled{opacity:.42}#drafttools select{flex:1.5}#draftangle{flex:.75;width:65px}#drafttools button{flex:0 1 auto}#draftcancel{min-width:55px}#xsplit,#xmerge,#xparallel{overflow-wrap:anywhere}}
