@@ -103,3 +103,6 @@ footer{max-height:55%;overflow-y:auto;flex-shrink:0}canvas#c{min-height:1px}
 
 .library-entry{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--grid);border-radius:8px}
 @media print{#print .album-legend{font-size:8pt;display:flex;gap:1mm 4mm;flex-wrap:wrap;margin:1mm 0 2mm;align-items:center}#print .album-legend-item{display:inline-flex;gap:1mm;align-items:center}#print .album-legend-item svg{display:inline-block;width:3mm;height:3mm;margin:0}#print .album-legend small{display:block;width:100%}}
+/* Quick survey mode: only common actions on the working screen. */
+#quickBar230{margin-top:4px}
+body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.quick230 #save,body.quick230 #savei,body.quick230 #bt,body.quick230 #locks,body.quick230 #finishes,body.quick230 #elevations,body.quick230 #routes21,body.quick230 #sections230,body.quick230 #features230,body.quick230 #fSaveLibrary22,body.quick230 #flocks,body.quick230 #xsplit,body.quick230 #xmerge,body.quick230 #xparallel,body.quick230 #xlock{display:none!important}

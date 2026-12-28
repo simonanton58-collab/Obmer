@@ -52,6 +52,7 @@ if(s.closed){const spaceIds=[],model=roomModel(s);for(const r of model.rooms){
  const props=Object.entries(r.meta?.finish||{}).filter(([k,v])=>v).map(([k,v])=>add(`IFCPROPERTYSINGLEVALUE(${str(k+'Finish')},$,IFCLABEL(${str(v)}),$)`));if(props.length){const pset=add(`IFCPROPERTYSET(${gid()},${own},'OBMER_Finishes',$,${list(props)})`);add(`IFCRELDEFINESBYPROPERTIES(${gid()},${own},$,$,(${room}),${pset})`)}
  const quantity=add(`IFCELEMENTQUANTITY(${gid()},${own},'BaseQuantities',$,$,${list(q)})`);add(`IFCRELDEFINESBYPROPERTIES(${gid()},${own},$,$,(${room}),${quantity})`);
 }if(spaceIds.length)add(`IFCRELAGGREGATES(${gid()},${own},$,$,${floor},${list(spaceIds)})`);}
+for(const f of s.features230||[]){const id=add(`IFCBUILDINGELEMENTPROXY(${gid()},${own},${str(featureKinds230[f.kind])},$,${str(f.kind)},${place(fp)},${shape(rep('Body','SweptSolid',solid(flip(featureRect230(f.a,f.b)),f.top-f.bottom,f.bottom)))},$,.ELEMENT.)`);items.push(id);properties(id,'OBMER_Structure',{Bottom_mm:f.bottom,Top_mm:f.top,Type:f.kind})}
 if(items.length)add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${gid()},${own},$,$,${list(items)},${floor})`);
 return["ISO-10303-21;","HEADER;","FILE_DESCRIPTION(('ViewDefinition [CoordinationView_V2.0]'),'2;1');","FILE_NAME('obmer.ifc','"+new Date().toISOString().slice(0,19)+"',(''),(''),'','Obmer','');","FILE_SCHEMA(('IFC2X3'));","ENDSEC;","DATA;",...o,"ENDSEC;","END-ISO-10303-21;"].join('\r\n')}
 function dxf(){updateAutoDimOffsets();const o=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES'];
@@ -72,7 +73,7 @@ for(const d of outerWallDims())exportDim(d);
 for(const d of innerWallDims())exportDim(d);
 for(const d of innerSegmentDims())exportDim(d);
 for(const d of openingDims())exportDim(d);
-for(const d of engineeringDims())exportDim(d);
+for(const d of engineeringDims())exportDim(d);for(const d of measureDims230())exportDim(d);for(const f of s.features230||[]){const q=featureRect230(f.a,f.b);q.forEach((p,i)=>L('STRUCTURES',p,q[(i+1)%4]));o.push(0,'TEXT',8,'STRUCTURES',10,q[0][0],20,-q[0][1],40,100,1,f.kind+' H '+f.bottom+'-'+f.top)}for(const q of s.sections230||[])L('SECTIONS',q.a,q.b);
 for(const {geom:g} of doorEntries()){L('DOOR_SWING',g.pivot,g.tip);if(g.angle>0){const angle=p=>(Math.atan2(-(p[1]-g.pivot[1]),p[0]-g.pivot[0])*180/Math.PI+360)%360,from=angle(g.closed),to=angle(g.tip);o.push(0,'ARC',8,'DOOR_SWING',10,g.pivot[0].toFixed(1),20,(-g.pivot[1]).toFixed(1),40,g.cfg.leaf,50,g.sign<0?from:to,51,g.sign<0?to:from)}}
 
 for(const f of s.f||[]){const q=fpts(f);q.forEach((a,i)=>L('FURNITURE',a,q[(i+1)%4]))}
