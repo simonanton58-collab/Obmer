@@ -30,7 +30,7 @@ $('locks').onclick=locksDialog;
 let planGeometryCache;
 function cachedPlanGeometry(){const key=JSON.stringify([s.p,s.closed,s.x.map(w=>[w.a,w.b,w.t,w.kind,w.o]),s.o,s.t,s.tw,s.wallProfiles240,s.wallIds]);if(planGeometryCache?.key!==key)planGeometryCache={key,fc:faces(),outline:union(solids())};return planGeometryCache}
 function draw(msg){
-if(prorabPlacement)msg='Коснитесь стены для точки · кнопка «Отмена точки» отменяет действие.';$('prorabPoints').textContent=prorabPlacement?'Отмена точки':'Точки';
+if(prorabPlacement)msg=prorabPlacement==='vent'?'Коснитесь стены для вентиляции.':'Коснитесь нужного места на плане.';$('prorabPoints').textContent=prorabPlacement?'Отмена точки':'Точки';
 if(!Number.isFinite(z)||z<=0)z=.06;
 const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 c.width=W*d;c.height=H*d;g.scale(d,d);
