@@ -34,7 +34,7 @@ function furnitureName22(o){return o.name||FURN[o.k]?.[0]||'Предмет'}
 function library22(){return db.objectLibrary||=[]}
 function placeLibraryObject22(p){
  dlg.close();resetDraft();xm=dm=null;s.layers={...s.layers,furniture:true};snapshot();const {name,k,w,d,h,z0,m,note}=p;
- s.f.push({k,name,w,d,h,z0:z0||0,m:m||'',note:note||'',x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,r:0});fpick(s.f.length-1)
+ s.f.push({k,name,w,d,h,z0:z0||0,m:m||'',note:note||'',...(p.composite250?{composite250:JSON.parse(JSON.stringify(p.composite250))}:{}),x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,r:0});fpick(s.f.length-1)
 }
 function libraryDialog22(){
  show('<b>Моя библиотека оборудования</b><button id="libAdd">+ Новый объект</button>'+library22().map((p,i)=>'<div class="library-entry"><b>'+esc(p.name)+'</b><small>'+p.w+' × '+p.d+' × '+p.h+' мм · H '+(p.z0||0)+'</small><div class="row"><button data-lib-use="'+i+'">Добавить на план</button><button data-lib-edit="'+i+'">Изменить</button></div></div>').join('')+'<button id="libBack">Назад</button>');
@@ -42,7 +42,7 @@ function libraryDialog22(){
 }
 function saveLibrary22(p,index=-1){
  if(!p.name.trim()||p.name.length>80||!Object.hasOwn(FURN,p.k)&&p.k!=='custom'||![p.w,p.d,p.h].every(v=>Number.isFinite(v)&&v>=50&&v<=10000)||!Number.isFinite(p.z0)||p.z0<0||p.z0>20000)return false;
- const a=library22(),q={name:p.name.trim(),k:p.k,w:p.w,d:p.d,h:p.h,z0:p.z0,m:Object.hasOwn(MATS,p.m)?p.m:'',note:String(p.note||'').slice(0,200)};
+ const a=library22(),q={name:p.name.trim(),k:p.k,w:p.w,d:p.d,h:p.h,z0:p.z0,m:Object.hasOwn(MATS,p.m)?p.m:'',note:String(p.note||'').slice(0,200),...(p.composite250&&validComposite250(p.composite250)?{composite250:JSON.parse(JSON.stringify(p.composite250))}:{})};
  if(index>=0&&a[index])a[index]=q;else a.push(q);save();return true;
 }
 function libraryEdit22(index=-1,from=null){
@@ -50,7 +50,7 @@ function libraryEdit22(index=-1,from=null){
  show('<b>'+(index>=0?'Изменить шаблон':'Новый объект')+'</b><label>Название<input id="libName" maxlength="80" value="'+esc(p.name||furnitureName22(p))+'"></label><label>Основная форма<select id="libKind"><option value="custom">Прямоугольный объект</option>'+Object.entries(FURN).map(([k,v])=>'<option value="'+k+'" '+(p.k===k?'selected':'')+'>'+esc(v[0])+'</option>').join('')+'</select></label>'+num('libW',p.w,'Ширина, мм')+num('libD',p.d,'Глубина, мм')+num('libH',p.h,'Высота, мм')+num('libZ',p.z0||0,'Низ от пола, мм')+'<label>Материал<select id="libM">'+Object.keys(MATS).map(m=>'<option '+(p.m===m?'selected':'')+' value="'+esc(m)+'">'+esc(m||'По умолчанию')+'</option>').join('')+'</select></label><label>Примечание<input id="libNote" maxlength="200" value="'+esc(p.note||'')+'"></label><div class="row"><button id="libSave">Сохранить в библиотеку</button>'+(index>=0?'<button id="libDelete">Удалить шаблон</button>':'')+'</div><button id="libCancel">Назад</button>');
  const back=()=>{if(from){dlg.close();draw()}else libraryDialog22()};$('libCancel').onclick=back;
  $('libKind').onchange=()=>{const q=FURN[$('libKind').value];if(q){$('libW').value=q[1];$('libD').value=q[2];$('libH').value=q[3];$('libZ').value=OBMEREquipment.elevation[$('libKind').value]||0}};
- $('libSave').onclick=()=>{const o={name:$('libName').value,k:$('libKind').value,w:+$('libW').value,d:+$('libD').value,h:+$('libH').value,z0:+$('libZ').value,m:$('libM').value,note:$('libNote').value};if(!saveLibrary22(o,index))return alert('Проверьте название и размеры.');back()};
+ $('libSave').onclick=()=>{const o={name:$('libName').value,k:$('libKind').value,w:+$('libW').value,d:+$('libD').value,h:+$('libH').value,z0:+$('libZ').value,m:$('libM').value,note:$('libNote').value,...(p.composite250&&p.k===$('libKind').value?{composite250:p.composite250}:{})};if(!saveLibrary22(o,index))return alert('Проверьте название и размеры.');back()};
  if(index>=0)$('libDelete').onclick=()=>{library22().splice(index,1);save();libraryDialog22()};
 }
 /* Dimensions are in mm. Blank entries mean not measured, not zero. */
