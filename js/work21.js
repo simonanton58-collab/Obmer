@@ -11,7 +11,7 @@ function placeElevationService(i,inner,side,kind,x,h,extra={}){
 }
 function moveElevationService(r,x,h){
  const e=serviceStorage(r)?.[r.i],f=r.face;if(!e||!f||!Number.isFinite(x)||!Number.isFinite(h))return false;
- const d=elevationData(f.wall,f.location==='inner',f.side);x=clamp21(Math.round(x),0,f.L);h=clamp21(Math.round(h),0,height21(d,x));snapshot();e.x=Math.round(f.from+x);e.y=h;draw();return true;
+ const d=elevationData(f.wall,f.location==='inner',f.side),rows=plumbingRows258(r);if(plumbingNode258(rows)){const dx=Math.round(x-r.offset),dh=Math.round(h-r.h),points=rows.map(q=>({offset:q.offset+dx,h:q.h+dh}));if(!plumbingFits258(f,points))return false;snapshot();rows.forEach((q,i)=>{const a=serviceStorage(q)[q.i];a.x=f.from+points[i].offset;a.y=points[i].h});draw();return true}x=clamp21(Math.round(x),0,f.L);h=clamp21(Math.round(h),0,height21(d,x));snapshot();e.x=Math.round(f.from+x);e.y=h;draw();return true;
 }
 function elevationOpeningEdit(i,inner,side,index){
  const arr=inner?s.x[i]?.o:s.o,o=arr?.[index];if(!o)return openWallElevation(i,inner,side);
