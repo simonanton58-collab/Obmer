@@ -70,13 +70,13 @@ const paintDim=(d,col,width=1.2)=>{
  g.moveTo(B[0]-n[0],B[1]-n[1]);g.lineTo(B[0]+n[0],B[1]+n[1]);g.stroke();
  dimLabel((d.fixed||OBMERLocks.has(s.locks,constraintFor(d))?'🔒 ':'')+d.value,[q.mid,...SPOTS.slice(1).map(t=>along(q.a,q.b,t))],col,(d.kind==='furnitureGap'&&d.distance===0?(d.axis?Math.PI/2:0):Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0])),l,own);
 };
-if(layerOn('dimensions')){for(const d of outerWallDims().sort((a,b)=>Number(b.id.startsWith('o2:'))-Number(a.id.startsWith('o2:'))))paintDim(d,d.id[0]=='o'?css('--ink'):css('--accent'));
+if(layerOn('dimensions')&&layerOn('walls')){for(const d of outerWallDims().filter(d=>layerOn('openings')||!d.id.startsWith('c2:')||!s.o.some(o=>o.w===d.baseWall)).sort((a,b)=>Number(b.id.startsWith('o2:'))-Number(a.id.startsWith('o2:'))))paintDim(d,d.id[0]=='o'?css('--ink'):css('--accent'));
 for(const d of innerWallDims())paintDim(d,css('--accent'));
 for(const d of innerSegmentDims())paintDim(d,d.kind==='gap'?css('--ok'):css('--accent'),1.35);
-if(layerOn('openings'))for(const d of openingDims())paintDim(d,css('--muted'),1.1);}
+}if(layerOn('dimensions')&&layerOn('openings'))for(const d of openingDims())paintDim(d,css('--muted'),1.1);
 g.font='14px system-ui';
 if(layerOn('openings'))for(const o of s.o){const w=walls()[o.w];if(!w)continue;const p=at(w[0],w[1],o.off),q=at(w[0],w[1],o.off+o.wd);line(p,q,css('--bg'),9);const col=css(o.t=='d'?'--ok':'--accent'),v=fc[o.w];if(v.t){const P=v.sh(p),Q=v.sh(q);g.fillStyle=css('--bg');g.beginPath();[p,q,Q,P].forEach(x=>g.lineTo(...scr(x)));g.fill();line(P,Q,col,2);line(p,P,col,2);line(q,Q,col,2)}line(p,q,col,2)}
-if(layerOn('dimensions')){g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);}
+if(layerOn('dimensions')&&layerOn('walls')){g.setLineDash([6,6]);s.d.forEach(([i,j,L],n)=>{const a=s.p[i],b=s.p[j],col=css(n==dsel?'--accent':'--ok');line(a,b,col,2);g.fillStyle=col;const m=scr([(a[0]+b[0])/2,(a[1]+b[1])/2]);g.fillText(L||len(a,b),m[0],m[1]-6)});g.setLineDash([]);}
 if(sel>=0&&layerOn('walls')){g.strokeStyle=css('--accent');g.lineWidth=2;g.beginPath();g.arc(...scr(s.p[sel]),12,0,7);g.stroke()}
 const total=zone.total;let info='';if(s.closed){info=zone.error?'Расчёт помещений: '+zone.error:zone.rooms.length+' пом. · пол '+total.area.toFixed(2)+' м² · периметр '+total.perimeter.toFixed(2)+' м · стены '+total.walls.toFixed(2)+' м² · плинтус '+total.plinth.toFixed(2)+' м'}
 $('info').textContent=info;$('zonebar').hidden=!s.closed;$('zones').textContent='Помещения ('+zone.rooms.length+')';$('zonecolor').textContent='Зоны на плане: '+(zoneColors?'вкл':'выкл');$('zonecolor').setAttribute?.('aria-pressed',String(zoneColors));if(document.activeElement!=$('h'))$('h').value=s.h;if(document.activeElement!=$('th'))$('th').value=sel>=0?s.tw[sel]??s.t:s.t;$('open').hidden=sel<0;
@@ -99,11 +99,11 @@ s.x.forEach((w,i)=>{
 });
 g.strokeStyle=css('--ink');g.lineWidth=1.5;g.beginPath();for(const[p,q]of outline){g.moveTo(...scr(p));g.lineTo(...scr(q))}g.stroke();}
 if(layerOn('openings'))for(const w of s.x)for(const x of doors(w)){const q=gap(w,x);g.beginPath();q.forEach(p=>g.lineTo(...scr(p)));g.closePath();g.fillStyle=css('--bg');g.fill();g.strokeStyle=css('--ok');g.lineWidth=2;g.stroke()}
-if(layerOn('furniture'))drawFurniture(segs);else $('furn').hidden=true;
+drawFurniture(segs);
 if(layerOn('openings'))drawDoorSwings(segs,dimLabel,css);
-if(layerOn('dimensions')&&layerOn('furniture')&&layerOn('furnitureDimensions')&&fs>=0){for(const r of engineeringRows(s))if(layerOn(serviceSpec(r)[2])){const [x,y]=scr(r.p);boxes.push([x-12,y-10,x+12,y+10])}for(const d of furnitureDims(outline))paintDim(d,d.targetKind==='service'?'#087b9e':css('--accent'),1.4)}
+if(layerOn('dimensions')&&layerOn('furnitureDimensions')&&furnitureVisible260(s.f[fs])){for(const r of engineeringRows(s))if(layerOn(serviceSpec(r)[2])){const [x,y]=scr(r.p);boxes.push([x-12,y-10,x+12,y+10])}for(const d of furnitureDims(outline))paintDim(d,d.targetKind==='service'?'#087b9e':css('--accent'),1.4)}
 if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engineeringDims())paintDim(d,css('--muted'),1);heatPaint259();paintRoutes21();paintEngineering(boxes,dimLabel);
-if(layerOn('furniture')&&layerOn('furnitureDimensions'))for(const d of anchorDims230())paintDim(d,'#a67bd6',1.3);if(layerOn("measures230"))for(const d of measureDims230())paintDim(d,"#b587e0",1.3);paintSupplement230(line,dimLabel);paintFloor240(line,dimLabel);paintNetworks250(line,dimLabel);paintFronts250(line);
+if(layerOn('dimensions')&&layerOn('walls')&&layerOn('furnitureDimensions')&&furnitureVisible260(s.f[fs]))for(const d of anchorDims230())paintDim(d,'#a67bd6',1.3);if(layerOn('dimensions')&&layerOn("measures230"))for(const d of measureDims230())paintDim(d,"#b587e0",1.3);paintSupplement230(line,dimLabel);paintFloor240(line,dimLabel);paintNetworks250(line,dimLabel);paintFronts250(line);
 placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
@@ -565,12 +565,12 @@ function openingModel(q,z,top,door,add){
  else{add(mid,z,z+45,'furn',bar);add(box(k,1-k,.5-d/5,.5+d/5),z+45,top-45,'glass',[140,190,224,.43]);if(L>950)add(box(.5-k/2,.5+k/2,.5-d,.5+d),z,top,'furn',bar)}
 }
 function prisms(){const rooms=roomModel(s).rooms,H=low?1200:Math.max(s.h,...rooms.map(r=>r.maxHeight)),out=[],add=(q,z0,z1,kind,col,bias)=>{const parts=kind==='wall'?wallHeightPieces(q,rooms,s.h):[{q,h:H,rooms:[]}];for(const p of parts){const top=Math.min(z1,H,p.h);if(top>z0)out.push({q:p.q,z0,z1:top,kind,col,bias,rooms:p.rooms})}},F3=faces();
-for(const q of solids())add(q,0,H,'wall');
-F3.forEach((w,i)=>{if(!w.t&&!s.o.some(o=>o.w==i))add([w.a,w.b,w.b,w.a],0,H,'wall')});
-for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=at(w.a,w.b,o.off+o.wd),q=[p,e,w.sh(e),w.sh(p)],z=OS(o),top=z+OH(o);for(const piece of wallRuns240(w,o.off,o.off+o.wd)){add(piece,0,z,'wall');add(piece,top,H,'wall')}
-openingModel(q,z,top,o.t==='d',add)}
-for(const w of s.x)for(const d of doors(w)){const q=gap(w,d),h=Math.min(d[2]??2100,s.h);add(q,h,H,'wall');openingModel(q,0,h,true,add)}
-for(const o of s.f||[])for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0+(o.z0||0),z1+(o.z0||0),col[3]?'glass':'furn',col);
+if(layerOn('walls'))for(const q of solids())add(q,0,H,'wall');
+if(layerOn('walls'))F3.forEach((w,i)=>{if(!w.t&&!s.o.some(o=>o.w==i))add([w.a,w.b,w.b,w.a],0,H,'wall')});
+for(const o of s.o){const w=F3[o.w];if(!w)continue;const p=at(w.a,w.b,o.off),e=at(w.a,w.b,o.off+o.wd),q=[p,e,w.sh(e),w.sh(p)],z=OS(o),top=z+OH(o);if(layerOn('walls'))for(const piece of wallRuns240(w,o.off,o.off+o.wd)){add(piece,0,z,'wall');add(piece,top,H,'wall')}
+if(layerOn('openings'))openingModel(q,z,top,o.t==='d',add)}
+for(const w of s.x)for(const d of doors(w)){const q=gap(w,d),h=Math.min(d[2]??2100,s.h);if(layerOn('walls'))add(q,h,H,'wall');if(layerOn('openings'))openingModel(q,0,h,true,add)}
+for(const o of s.f||[])if(furnitureVisible260(o))for(const[u0,u1,v0,v1,z0,z1,col,far]of parts(o))add(fbox(o,u0,u1,v0,v1,far),z0+(o.z0||0),z1+(o.z0||0),col[3]?'glass':'furn',col);
 for(const r of engineeringRows(s)){const spec=serviceSpec(r);if(!layerOn(spec[2]))continue;const elec=spec[2]==='electrical',diam=elec?70:(r.diameter||60),radius=diam/2,depth=elec?15:35,col=[1,3,5].map(i=>parseInt(serviceColor(r).slice(i,i+2),16)),u=r.face?.u||[1,0],n=r.face?.n||[0,1],p=r.p,point=(a,b)=>[p[0]+u[0]*a+n[0]*b,p[1]+u[1]*a+n[1]*b],q=[point(-radius,1),point(radius,1),point(radius,depth),point(-radius,depth)];add(q,Math.max(0,r.h-radius),r.h+radius,'furn',col)}if(layerOn('structures230'))for(const v of featurePrisms230())if(!low||v.z0<H)out.push({...v,z1:low?Math.min(v.z1,H):v.z1});return out}
 let wallEdgesCache3={key:null,edges:[]};
 function wallFeatureEdges3(items){
@@ -599,7 +599,7 @@ face([pr(p,b.z0),pr(r,b.z0),pr(r,b.z1),pr(p,b.z1)],b.kind=='glass'?(b.col?`rgba(
 if(b.kind!='glass')face(q.map(p=>pr(p,b.z1)),b.kind=='furn'?tint(1.08):transparent3?'rgba(93,109,123,.28)':'#5d6d7b',[[0,1],[2,3]])}}
 const solid=[],glass=[],edges=[],vert=(to,p,col,lift=0)=>to.push(p.x/W*2-1,1-p.y/H*2,-(p.d+lift)/(size*3),...col);
 const rgba=f=>{if(f[0]=='#')return[1,3,5].map(i=>parseInt(f.substr(i,2),16)/255).concat(1);const n=f.match(/[\d.]+/g).map(Number);return[n[0]/255,n[1]/255,n[2]/255,n[3]??1]};
-if(s.closed){const rooms=isolated?[isolated]:model.rooms;if(rooms.length){for(const r of rooms){for(const c of floorSurfaces240(r))for(let i=2;i<c.q.length;i++)for(const p of[c.q[0],c.q[i-1],c.q[i]])vert(solid,pr(p,c.h),rgba('#b59a78'));for(const q of s.floorZones240||[])if(OBMERCeilings.inRoom(r,q.p.reduce((p,v)=>[p[0]+v[0]/q.p.length,p[1]+v[1]/q.p.length],[0,0])))for(const [a,b] of OBMERCeilings.edges(q.p))list.push({v:[pr(a,0),pr(b,0),pr(b,q.h),pr(a,q.h)],fill:'#a38d72',line:[]});if(showCeiling3)for(const c of OBMERCeilings.surfaces(r))list.push({v:c.q.map(p=>pr(p,c.h)),fill:'rgba(214,157,52,.28)',line:[]});if(showCeiling3)for(const d of r.stepSegments||[])list.push({v:[pr(d.a,d.low),pr(d.b,d.low),pr(d.b,d.high),pr(d.a,d.high)],fill:'rgba(214,157,52,.62)',line:[]})}}else for(const t of ears(s.p))for(const p of t)vert(solid,pr(p,0),rgba('#b59a78'))}
+if(s.closed){const rooms=isolated?[isolated]:model.rooms;if(rooms.length){for(const r of rooms){for(const c of floorSurfaces240(r))for(let i=2;i<c.q.length;i++)for(const p of[c.q[0],c.q[i-1],c.q[i]])vert(solid,pr(p,c.h),rgba('#b59a78'));for(const q of s.floorZones240||[])if(OBMERCeilings.inRoom(r,q.p.reduce((p,v)=>[p[0]+v[0]/q.p.length,p[1]+v[1]/q.p.length],[0,0])))for(const [a,b] of OBMERCeilings.edges(q.p))list.push({v:[pr(a,0),pr(b,0),pr(b,q.h),pr(a,q.h)],fill:'#a38d72',line:[]});if(showCeiling3&&layerOn('ceilings'))for(const c of OBMERCeilings.surfaces(r))list.push({v:c.q.map(p=>pr(p,c.h)),fill:'rgba(214,157,52,.28)',line:[]});if(showCeiling3&&layerOn('ceilings'))for(const d of r.stepSegments||[])list.push({v:[pr(d.a,d.low),pr(d.b,d.low),pr(d.b,d.high),pr(d.a,d.high)],fill:'rgba(214,157,52,.62)',line:[]})}}else for(const t of ears(s.p))for(const p of t)vert(solid,pr(p,0),rgba('#b59a78'))}
 list.sort((a,b)=>a.v.reduce((t,v)=>t+v.d/a.v.length,0)-b.v.reduce((t,v)=>t+v.d/b.v.length,0));
 for(const f of list){const col=rgba(f.fill),to=col[3]<1?glass:solid;for(let i=2;i<f.v.length;i++)for(const p of[f.v[0],f.v[i-1],f.v[i]])vert(to,p,col);
 if(col[3]===1)for(const[i,j]of f.line||[])for(const p of[f.v[i],f.v[j]])vert(edges,p,[.2,.26,.31,1],12)}
@@ -618,7 +618,7 @@ function ears(poly){const p=[...poly],out=[],cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])
 for(let guard=0;p.length>2&&guard<500;guard++){const n=p.length;let found=false;for(let i=0;i<n&&!found;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n];if(cr(a,b,c)*sg<=0)continue;
 if(p.some(q=>q!==a&&q!==b&&q!==c&&cr(a,b,q)*sg>=0&&cr(b,c,q)*sg>=0&&cr(c,a,q)*sg>=0))continue;out.push([a,b,c]);p.splice(i,1);found=true}if(!found)p.splice(0,1)}return out}
 $('d3').onclick=()=>{tool20=null;draftAction=null;xm=null;draw();if(s.p.length<2&&!s.x.length)return draw('Сначала начертите стены.');$('v3').hidden=false;resetCamera3();isolateRoom3=-1;$('isolate3').innerHTML='<option value="-1">Весь план</option>'+roomModel(s).rooms.map(r=>'<option value="'+r.index+'">'+esc(r.name)+'</option>').join('');$('isolate3').value='-1';draw3()};
-$('close3').onclick=()=>{$('v3').hidden=true;pts3.clear()};
+$('layers3').onclick=layersDialog;$('close3').onclick=()=>{$('v3').hidden=true;pts3.clear()};
 $('top3').onclick=()=>{yaw=0;pitch=Math.PI/2;draw3()};$('reset3').onclick=()=>{resetCamera3();draw3()};$('trans3').onclick=()=>{transparent3=!transparent3;$('trans3').textContent=transparent3?'Плотные стены':'Прозрачные стены';draw3()};$('ceil3').onclick=()=>{showCeiling3=!showCeiling3;$('ceil3').textContent=showCeiling3?'Скрыть потолки':'Потолки';draw3()};$('isolate3').onchange=()=>{isolateRoom3=Number($('isolate3').value);pan3X=pan3Y=0;zoom3=1;draw3()};
 $('low3').onclick=()=>{low=!low;$('low3').textContent=low?'Полные стены':'Срезать стены';draw3()};
 // Screen-space camera: orbit, pan and pinch/twist share the same transform.
@@ -689,12 +689,12 @@ function fturn(o){if(o.k=='table'||o.k=='chair')return;let best=350,r=null;
 for(const[a,b,half]of walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2])))for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k,p=[o.x,o.y];if(p[m]<Math.min(a[m],b[m])||p[m]>Math.max(a[m],b[m]))continue;
 const off=p[k]-(a[k]+b[k])/2,gapTo=Math.abs(off)-half-o.d/2;if(gapTo<best){best=gapTo;r=k?(off>0?0:180):(off>0?270:90)}}
 if(r!==null&&!o.fixed?.x&&!o.fixed?.y)o.r=r}
-function drawFurniture(segs){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);if(!(s.f||[])[fs])fs=-1;
-(s.f||[]).forEach((o,i)=>{const q=fpts(o).map(scr),col=css(i==fs?'--accent':'--muted');g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle=css('--panel');g.fill();g.strokeStyle=col;g.lineWidth=i==fs?3:1.2;g.stroke();
+function drawFurniture(segs){const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);if(!furnitureVisible260((s.f||[])[fs]))fs=-1;
+(s.f||[]).forEach((o,i)=>{if(!furnitureVisible260(o))return;const q=fpts(o).map(scr),col=css(i==fs?'--accent':'--muted');g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle=css('--panel');g.fill();g.strokeStyle=col;g.lineWidth=i==fs?3:1.2;g.stroke();
 q.forEach((p,j)=>segs.push([p,q[(j+1)%4]]));const b=fpts(o,0,-o.d/2+Math.min(80,o.d/5)).map(scr);g.beginPath();g.moveTo(...b[0]);g.lineTo(...b[1]);g.stroke();
 g.font='11px system-ui';g.textAlign='center';g.fillStyle=col;const modules=cabinetPlan253(o);if(modules.length){for(const [i,m] of modules.entries()){if(i){g.beginPath();g.moveTo(...scr(m.q[0]));g.lineTo(...scr(m.q[3]));g.stroke()}const name=cabinetKinds250[m.kind];if(g.measureText(name).width+8<Math.min(m.w,o.d)*z)g.fillText(name,...scr(m.center))}return}const n=furnitureName22(o);if(g.measureText(n).width<Math.max(o.w,o.d)*z-6){const c0=scr([o.x,o.y]);g.save();g.translate(...c0);if((o.r%180==0)!=(o.w>=o.d))g.rotate(-Math.PI/2);g.fillText(n,0,4);g.restore()}});
 $('furn').hidden=fs<0;if(fs>=0){$('fconfig250').textContent=s.f[fs].k==='heatcollector'?'Контуры':'Модули / фасады';$('fm').hidden=!furnitureColorAllowed257(s.f[fs]);$('fm').value=s.f[fs].m||''}}
-function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fz').value=o.z0||0;$('fm').innerHTML=furnitureColorOptions257('Цвет мебели');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
+function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];s.layers={...s.layers,[OBMERProject.furnitureLayer(o)]:true};$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fz').value=o.z0||0;$('fm').innerHTML=furnitureColorOptions257('Цвет мебели');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
 function fsnap(o){const q=fpts(o),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),box=[[Math.min(...X),Math.max(...X)],[Math.min(...Y),Math.max(...Y)]],best=[151,151];
 const lines=walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2]));
 for(const[a,b,half]of lines)for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k;if(box[m][1]<Math.min(a[m],b[m])||box[m][0]>Math.max(a[m],b[m]))continue;
@@ -708,9 +708,9 @@ $('fm').onchange=()=>{const o=s.f[fs],m=$('fm').value;if(!furnitureColorAllowed2
 $('frot').onclick=()=>{snapshot();s.f[fs].r=(s.f[fs].r+90)%360;fsnap(s.f[fs]);draw()};
 $('fcopy').onclick=()=>{snapshot();const o=s.f[fs];const copy={...o,x:o.x+200,y:o.y+200};delete copy.fixed;delete copy.anchor230;if(copy.k==='heatcollector')copy.heatId259=newWallId();s.f.push(copy);fpick(s.f.length-1)};
 $('fSaveLibrary22').onclick=()=>{const f=s.f[fs];if(f)libraryEdit22(-1,{...f,name:furnitureName22(f)})};$('fdel').onclick=()=>{const o=s.f[fs],loops=o?.k==='heatcollector'?heatLoops259().filter(r=>r.collectorId===o.heatId259):[];if(loops.length&&!confirm('Удалить коллектор вместе с его контурами?'))return;snapshot();if(loops.length)s.heating259=s.heating259.filter(r=>r.collectorId!==o.heatId259);s.f.splice(fs,1);fs=-1;draw()};
-{const tap0=tap;tap=e=>{if(layerOn('furniture')&&!xm&&!dm&&!draftAction){const p=xy(e);for(let i=s.f.length-1;i>=0;i--)if(fhit(s.f[i],p))return fpick(i)}if(fs>=0){fs=-1;draw()}tap0(e)}}
+{const tap0=tap;tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e);for(let i=s.f.length-1;i>=0;i--)if(furnitureVisible260(s.f[i])&&fhit(s.f[i],p))return fpick(i)}if(fs>=0){fs=-1;draw()}tap0(e)}}
 {const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
-c.onpointerdown=e=>{const p=xy(e),o=s.f[fs];if(!F.size&&!fdrag&&o&&!xm&&!dm&&!draftAction&&!tool20&&fhit(o,p)){c.setPointerCapture(e.pointerId);fdrag={id:e.pointerId,o,p,x:o.x,y:o.y,moved:false};return}down(e)};
+c.onpointerdown=e=>{const p=xy(e),o=s.f[fs];if(!F.size&&!fdrag&&furnitureVisible260(o)&&!xm&&!dm&&!draftAction&&!tool20&&fhit(o,p)){c.setPointerCapture(e.pointerId);fdrag={id:e.pointerId,o,p,x:o.x,y:o.y,moved:false};return}down(e)};
 c.onpointermove=e=>{if(!fdrag||e.pointerId!=fdrag.id)return move(e);const p=xy(e),dx=p[0]-fdrag.p[0],dy=p[1]-fdrag.p[1];if(!fdrag.moved){if(Math.hypot(dx,dy)<8)return;snapshot();fdrag.moved=true}if(!fdrag.o.fixed?.x)fdrag.o.x=Math.round((fdrag.x+dx/z)/10)*10;if(!fdrag.o.fixed?.y)fdrag.o.y=Math.round((fdrag.y+dy/z)/10)*10;draw()};
 c.onpointerup=e=>{if(!fdrag||e.pointerId!=fdrag.id)return up(e);if(fdrag.moved){if(!fdrag.o.fixed?.x&&!fdrag.o.fixed?.y){fturn(fdrag.o);fsnap(fdrag.o)}draw()}fdrag=null};
 c.onpointercancel=e=>{if(fdrag&&e.pointerId==fdrag.id){fdrag=null;return}cancel(e)}}
@@ -919,10 +919,10 @@ function installDoorDrag(){
 
 // Furniture dimensions only for the active object; reference true plan contours.
 function furnitureDims(outline=union(solids())){
- const o=s.f?.[fs];if(!o)return [];
+ const o=s.f?.[fs];if(!furnitureVisible260(o))return [];
  const segs=[];
  if(layerOn('walls')){for(const edge of outline)segs.push({edge,name:'Стена',kind:'wall'});for(const w of faces())if(!w.t)segs.push({edge:[w.a,w.b],name:'Стена',kind:'wall'})}
- s.f.forEach((v,i)=>{if(v!==o)for(const edge of OBMERFurnitureDims.edges(fpts(v)))segs.push({edge,name:furnitureName22(v),kind:'furniture'})});
+ s.f.forEach((v,i)=>{if(v!==o&&furnitureVisible260(v))for(const edge of OBMERFurnitureDims.edges(fpts(v)))segs.push({edge,name:furnitureName22(v),kind:'furniture'})});
  const result=OBMERFurnitureDims.gaps(fpts(o),segs,[o.x,o.y]).map(d=>({...d,id:'furn:'+fs+':'+d.axis+':'+d.dir,kind:'furnitureGap',item:fs,value:Math.round(d.distance),fixed:!!o.fixed?.[d.axis?'y':'x']}));
  if(layerOn('plumbing')&&['bath','shower','wc','sink','washer','kitchen','radiator'].includes(o.k)){
   const center=[o.x,o.y],room=roomModel(s).rooms.find(r=>OBMERRooms.contains(r,center)),rows=engineeringRows(s).filter(r=>['cold','hot','drain'].includes(r.kind)&&(!room||OBMERRooms.contains(room,r.p)||[room.outer,...room.holes].some(ring=>OBMERFurnitureDims.edges(ring).some(([a,b])=>(OBMERDraft.project(r.p,a,b)?.d??Infinity)<=2))));rows.sort((a,b)=>Math.hypot(a.p[0]-o.x,a.p[1]-o.y)-Math.hypot(b.p[0]-o.x,b.p[1]-o.y));
