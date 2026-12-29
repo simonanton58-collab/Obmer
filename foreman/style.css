@@ -153,3 +153,5 @@ body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.
 .pr-point-legend svg{width:32px;height:20px;flex-shrink:0}
 @media screen{footer .bar{grid-template-columns:repeat(3,minmax(0,1.2fr)) repeat(3,minmax(30px,.62fr))}}
 @media print{.pr-point-legend{font-size:9pt;gap:2mm 4mm}.pr-point-legend svg{width:8mm;height:5mm}}
+
+@media screen{footer .bar{grid-template-columns:repeat(4,minmax(0,1.2fr)) repeat(3,minmax(27px,.5fr))}#acBasketQuick{font-size:13px}}

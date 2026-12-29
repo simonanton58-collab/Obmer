@@ -8,6 +8,14 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 for(const m of html.matchAll(/<script src="([^"]+)"><\/script>/g))vm.runInContext(fs.readFileSync(path.join(root,m[1]),'utf8'),ctx,{filename:m[1],timeout:5000});
 run("s={p:[[0,0],[5000,0],[5000,4000],[0,4000]],m:[],closed:true,x:[{a:[2500,0],b:[2500,4000],t:120}],o:[],h:2700,t:200};norm();fit();draw();sel=0;draw()");
 assert.equal(element('acBasketAdd').hidden,false);
+run("sel=-1;draw();$('acBasketQuick').click()");
+assert.equal(element('acBasketQuick').textContent,'Отмена');
+run("var pp=scr([3200,-80]);c.onpointerdown({pointerId:17,clientX:pp[0],clientY:pp[1]});c.onpointerup({pointerId:17,clientX:pp[0],clientY:pp[1]})");
+assert.match(element('body').innerHTML,/Корзина кондиционера/);
+assert.match(element('body').innerHTML,/id="acDist"[^>]*value="140"/);
+assert.equal(element('acBasketQuick').textContent,'Корзина');
+run('dlg.close()');
+
 assert.equal(run("acBasketSave(acWall(0),2700,1000,450)"),'');
 assert.deepEqual(json('acBasketRows()[0].q'),[[2700,-200],[3700,-200],[3700,-650],[2700,-650]]);
 assert.equal(run('acBasketDims()[0].value'),140);
