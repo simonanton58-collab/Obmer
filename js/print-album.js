@@ -33,6 +33,7 @@ function planPrintSvg(options,nominal=options.scale||50,attempt=0){
   const geometry=cachedPlanGeometry();for(const q of solids())poly(q,'#d9dce0','none');
   for(const [a,b] of geometry.outline)line(a,b);
   for(const w of faces())if(!w.t)line(w.a,w.b);
+  if(['overview','combined','furniture'].includes(kind))for(const r of acBasketRows()){poly(r.q,'#f1edf9','#7563a8');for(const [a,b] of acBasketSlats(r))line(a,b,'#7563a8',.8);const m=r.q.reduce((v,p)=>[v[0]+p[0]/4,v[1]+p[1]/4],[0,0]);label(m,'КД','#54477e',0,1.8)}
   for(const o of s.o){const q=oseg(o);if(q&&o.t!=='d'){line(q[0],q[1],'#39799c',1.8);const w=faces()[o.w];if(w?.t)line(w.sh(q[0]),w.sh(q[1]),'#39799c')}}
   for(const {geom:d} of doorEntries()){line(d.pivot,d.tip);let prev=d.closed;for(let i=1;i<=16;i++){const p=d.point(d.angle*i/16);line(prev,p,'#65717c',.7);prev=p}}
   if(options.furniture!==false&&(kind==='furniture'||kind==='combined'))for(const f of s.f||[]){poly(fpts(f),'#f1ede5','#807468');const modules=cabinetPlan253(f);if(modules.length){for(const [i,m] of modules.entries()){if(i)line(m.q[0],m.q[3],'#807468',.7);if(m.w>nominal*7)label(m.center,cabinetKinds250[m.kind],'#61574c',0,1.8)}}else label([f.x,f.y],furnitureName22(f),'#61574c',0,2);if(kind==='furniture')label([f.x,f.y+nominal*3],f.w+'×'+f.d,'#61574c',0,2)}

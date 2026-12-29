@@ -12,6 +12,6 @@ function rollbackSnapshot(){const old=hist.pop();future=historyFuture.slice();re
 let draftMode='auto',draftAngle=45,snapEnabled=true,draftAction=null,draftMarker=null;
 function resetDraft(){tool20=null;draftAction=null;draftMarker=null;draftMode='auto';draftAngle=45;}
 
-function fit(){const pts=s.p.concat((s.x||[]).flatMap(w=>[w.a,w.b]));if(pts.length<2)return;const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
+function fit(){const pts=s.p.concat((s.x||[]).flatMap(w=>[w.a,w.b]),acBasketRows().flatMap(r=>r.q));if(pts.length<2)return;const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x||1,h=Math.max(...Y)-y||1;
 z=OBMERCore.fitScale(c.clientWidth,c.clientHeight,w,h);ox=(c.clientWidth-w*z)/2-x*z;oy=(c.clientHeight-h*z)/2-y*z}
 

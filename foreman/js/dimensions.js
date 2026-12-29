@@ -92,7 +92,7 @@ function snapInteriorWall(w,ends,limit){
 // Manual offsets are stored in millimetres. Automatic offsets are recalculated from
 // current geometry/zoom and never overwrite the user's manual adjustments.
 let autoDimOffsets={};
-function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
+function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims(),...acBasketDims()]}
 function updateAutoDimOffsets(){autoDimOffsets={}}
 function dimLayout(d){
  const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=dx===0&&dy===0&&d.kind==='furnitureGap'?(d.axis?[1,0]:[0,1]):[-dy/l,dx/l];
