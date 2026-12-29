@@ -4,7 +4,7 @@ const PRORAB_POINT_TYPES={
  drain:{name:'Стояк канализации',short:'К',diameter:110},
  waterEntry:{name:'Ввод ХВС / ГВС',short:'ХВС / ГВС',diameter:25,pitch:60}
 };
-let prorabPlacement=null,prorabPointHits=[];
+let prorabPlacement=null,prorabPointHits=[],prorabPointDrag=null;
 function prorabPointRows(){
  return engineeringRows(s).filter(r=>r.face&&PRORAB_POINT_TYPES[r.kind]&&serviceStorage(r)?.[r.i]?.prorabPoint).map(r=>({...r,meta:serviceStorage(r)[r.i].prorabPoint}));
 }
@@ -12,7 +12,8 @@ function prorabPointValues(kind,values={}){
  const spec=PRORAB_POINT_TYPES[kind];if(!spec)return null;
  const keys=kind==='vent'?['width','depth']:kind==='drain'?['diameter']:['diameter','pitch'];
  const v=Object.fromEntries(keys.map(k=>[k,Number(values[k]??spec[k])]));
- return Object.values(v).every(n=>Number.isFinite(n)&&n>=1&&n<=3000)&&(kind!=='waterEntry'||v.pitch>=v.diameter)?v:null;
+ if(!Object.values(v).every(n=>Number.isFinite(n)&&n>=1&&n<=3000)||(kind==='waterEntry'&&v.pitch<v.diameter))return null;
+ if(kind!=='vent'){v.centerGap=Number(values.centerGap??(v.diameter/2+10));if(!Number.isFinite(v.centerGap)||v.centerGap<v.diameter/2||v.centerGap>30000)return null;}return v;
 }
 function prorabPointSave(face,kind,offset,h,values,note='',row=null){
  const meta=prorabPointValues(kind,values),d=elevationData(face.wall,face.location==='inner',face.side);
@@ -25,7 +26,7 @@ function prorabPointSave(face,kind,offset,h,values,note='',row=null){
 function prorabPointName(r){return PRORAB_POINT_TYPES[r.kind].name}
 function prorabPointSize(r){const m=r.meta;return r.kind==='vent'?m.width+' × '+m.depth+' мм':r.kind==='drain'?'Ø'+m.diameter+' мм':'2 × Ø'+m.diameter+' мм, шаг '+m.pitch+' мм'}
 function prorabPointsOnWall(i,inner,side){return prorabPointRows().filter(r=>r.wall===i&&r.location===(inner?'inner':'wall')&&(!inner||r.side===side))}
-function prorabPointPosition(r){const f=r.face,end=r.offset>f.L/2;return Math.round(end?f.L-r.offset:r.offset)+' мм от '+(end?'конца':'начала')+' стены'}
+function prorabPointPosition(r){const f=r.face,end=r.offset>f.L/2;return Math.round(end?f.L-r.offset:r.offset)+' мм от '+(end?'конца':'начала')+' стены'+(r.kind==='vent'?'':' · '+Math.round(prorabPointValues(r.kind,r.meta)?.centerGap||0)+' мм от стены')}
 function prorabPointList(rows,edit=false){
  if(!rows.length)return edit?'<p>Точек пока нет.</p>':'';
  return '<div class="zone-table"><table><tr><th>Точка</th><th>Привязка</th><th>Размер</th></tr>'+rows.map(r=>'<tr><td>'+esc(prorabPointName(r))+(r.note?'<br><small>'+esc(r.note)+'</small>':'')+(edit?'<br><button data-pr-point="'+serviceId(r)+'">Изменить</button>':'')+'</td><td>'+esc(wallTitle(r.wall,r.location==='inner',r.side))+'<br>'+prorabPointPosition(r)+(r.kind==='drain'?'':'<br>H '+r.h+' мм')+'</td><td>'+esc(prorabPointSize(r))+'</td></tr>').join('')+'</table></div>';
@@ -42,21 +43,23 @@ function prorabPointDialog(face,kind,offset,row=null,back=null){
  const inner=face.location==='inner',data=elevationData(face.wall,inner,face.side),meta=prorabPointValues(kind,row?.meta)||prorabPointValues(kind),end=offset>face.L/2;
  const h=row?.h??(kind==='vent'?Math.max(0,height21(data,offset)-200):0);
  show('<b>'+esc(PRORAB_POINT_TYPES[kind].name)+'</b><p>'+esc(wallTitle(face.wall,inner,face.side))+'</p><label>Привязка центра от угла<select id="prPointEnd"><option value="start" '+(end?'':'selected')+'>От начала стены</option><option value="end" '+(end?'selected':'')+'>От конца стены</option></select></label>'+num('prPointOffset',Math.round(end?face.L-offset:offset),'До центра, мм')+
- (kind==='drain'?'':num('prPointHeight',h,'Высота центра от пола, мм'))+
+ (kind==='drain'?'':num('prPointHeight',h,'Высота центра от пола, мм'))+(kind==='vent'?'':num('prPointGap',meta.centerGap,'От стены до центра трубы, мм'))+
  (kind==='vent'?num('prPointWidth',meta.width,'Ширина вдоль стены, мм')+num('prPointDepth',meta.depth,'Глубина шахты, мм'):num('prPointDiameter',meta.diameter,kind==='drain'?'Диаметр стояка, мм':'Диаметр трубы, мм')+(kind==='waterEntry'?num('prPointPitch',meta.pitch,'Между центрами ХВС / ГВС, мм'):''))+
  '<label>Примечание<input id="prPointNote" maxlength="120" value="'+esc(row?.note||'')+'"></label><div class="row"><button id="prPointSave">Сохранить</button>'+(row?'<button id="prPointDelete">Удалить</button>':'')+'</div><button id="prPointBack">Назад</button>');
  const done=()=>{if(back)back();else dlg.close()};
  let previousEnd=end?'end':'start';$('prPointEnd').onchange=()=>{const next=$('prPointEnd').value;if(next!==previousEnd)$('prPointOffset').value=Math.round(face.L-Number($('prPointOffset').value));previousEnd=next};
- $('prPointSave').onclick=()=>{const x=Number($('prPointOffset').value),v=kind==='vent'?{width:$('prPointWidth').value,depth:$('prPointDepth').value}:{diameter:$('prPointDiameter').value,...(kind==='waterEntry'?{pitch:$('prPointPitch').value}:{})};if($('prPointOffset').value==='')return alert('Укажите расстояние.');const err=prorabPointSave(face,kind,$('prPointEnd').value==='end'?face.L-x:x,kind==='drain'?0:Number($('prPointHeight').value),v,$('prPointNote').value,row);if(err)return alert(err);done()};
+ $('prPointSave').onclick=()=>{const x=Number($('prPointOffset').value),v=kind==='vent'?{width:$('prPointWidth').value,depth:$('prPointDepth').value}:{diameter:$('prPointDiameter').value,centerGap:$('prPointGap').value,...(kind==='waterEntry'?{pitch:$('prPointPitch').value}:{})};if($('prPointOffset').value==='')return alert('Укажите расстояние.');const err=prorabPointSave(face,kind,$('prPointEnd').value==='end'?face.L-x:x,kind==='drain'?0:Number($('prPointHeight').value),v,$('prPointNote').value,row);if(err)return alert(err);done()};
  if(row)$('prPointDelete').onclick=()=>{snapshot();serviceStorage(row).splice(row.i,1);draw();done()};
  $('prPointBack').onclick=done;
 }
 // True measured centres and wall-local orientation. At small zoom scale a symbol as a unit.
 function prorabPointShape(r,scale){
  const f=r.face,m=prorabPointValues(r.kind,r.meta);if(!m)return [];
- const t=r.location==='inner'?s.x[r.wall]?.t??0:s.tw[r.wall]??s.t??0,center=[r.p[0]-f.n[0]*t/2,r.p[1]-f.n[1]*t/2];
+ const t=r.location==='inner'?s.x[r.wall]?.t??0:s.tw[r.wall]??s.t??0;
  const extent=r.kind==='vent'?m.width:r.kind==='drain'?m.diameter:m.pitch+m.diameter;
  const k=Math.max(1,(r.kind==='vent'?22:r.kind==='drain'?12:20)/Math.max(.001,extent*scale));
+ const gap=r.kind==='vent'?-t/2:Math.max(m.centerGap,m.diameter*k/2+1/Math.max(.001,scale));
+ const center=[r.p[0]+f.n[0]*gap,r.p[1]+f.n[1]*gap];
  const at=(u,v)=>[center[0]+k*(f.u[0]*u+f.n[0]*v),center[1]+k*(f.u[1]*u+f.n[1]*v)];
  const circle=(u,d,col)=>({kind:'circle',p:at(u,0),r:d*k/2,col});
  if(r.kind==='drain')return [circle(0,m.diameter,'#737b87')];
@@ -96,8 +99,44 @@ function prorabPointTap(e){
  const hit=prorabPointHits.find(({box:b})=>p[0]>=b[0]-6&&p[0]<=b[2]+6&&p[1]>=b[1]-6&&p[1]<=b[3]+6);if(!hit)return false;
  prorabPointDialog(hit.r.face,hit.r.kind,hit.r.offset,hit.r);return true;
 }
+function prorabPointHit(p){
+ const hits=prorabPointHits.filter(({box:b})=>p[0]>=b[0]-6&&p[0]<=b[2]+6&&p[1]>=b[1]-6&&p[1]<=b[3]+6);
+ return hits.sort((a,b)=>{const dist=o=>Math.hypot(p[0]-(o.box[0]+o.box[2])/2,p[1]-(o.box[1]+o.box[3])/2);return dist(a)-dist(b)})[0];
+}
+function prorabProjectCenter(face,p){
+ const dx=p[0]-face.a[0],dy=p[1]-face.a[1];
+ return {offset:dx*face.u[0]+dy*face.u[1],gap:dx*face.n[0]+dy*face.n[1]};
+}
+function prorabMovePoint(d,p){
+ const r=d.row,m=d.meta,f0=d.face,delta=[(p[0]-d.start[0])/z,(p[1]-d.start[1])/z];
+ const center=[d.center[0]+delta[0],d.center[1]+delta[1]];
+ let f=r.kind==='vent'?f0:(d.currentFace||f0),q=prorabProjectCenter(f,center);
+ if(r.kind!=='vent'){
+  // Keep the measured reference wall unless the marker approaches another wall.
+  const limit=Math.max(150,m.diameter/2+80);
+  const candidates=engineeringFaces().map(face=>({face,...prorabProjectCenter(face,center)})).filter(v=>v.offset>=0&&v.offset<=v.face.L&&v.gap>=0&&v.gap<=limit).sort((a,b)=>a.gap-b.gap);
+  const best=candidates[0];if(best&&(q.offset<0||q.offset>f.L||q.gap<0||best.gap+20<q.gap)){f=best.face;q=best;}
+ }
+ const x=Math.round(Math.max(0,Math.min(f.L,q.offset))),gap=r.kind==='vent'?null:Math.max(Math.ceil(m.diameter/2),Math.round(Math.min(30000,q.gap)));
+ const e=d.record,arr=f.location==='inner'?(s.x[f.wall].services||=[]):s.e;
+ if(arr!==d.arr){const i=d.arr.indexOf(e);if(i>=0)d.arr.splice(i,1);arr.push(e);d.arr=arr;}
+ if(f.location==='inner'){delete e.w;e.side=f.side}else{delete e.side;e.w=f.wall}
+ e.x=Math.round(f.from+x);if(gap!==null)e.prorabPoint={...m,centerGap:gap};
+ d.currentFace=f;
+}
 function installProrabPoints(){
  const old=tap;tap=e=>{if(!prorabPointTap(e))old(e)};
+ const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
+ c.onpointerdown=e=>{
+  const p=xy(e);
+  if(prorabPointDrag){const d=prorabPointDrag;if(d.id===e.pointerId)return;if(d.saved)s=rollbackSnapshot();prorabPointDrag=null;F.set(d.id,d.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;}
+  if(!F.size&&!prorabPlacement&&!xm&&!dm&&!draftAction&&!tool20&&!doorDrag&&!held&&!odrag){
+   const hit=prorabPointHit(p);if(hit){const r=hit.r,m=prorabPointValues(r.kind,r.meta),arr=serviceStorage(r),record=arr?.[r.i];if(m&&record){const f=r.face,gap=r.kind==='vent'?0:m.centerGap;c.setPointerCapture(e.pointerId);prorabPointDrag={id:e.pointerId,start:p,last:p,row:r,meta:m,face:f,center:[r.p[0]+f.n[0]*gap,r.p[1]+f.n[1]*gap],arr,record,saved:false};return;}}
+  }down(e);
+ };
+ c.onpointermove=e=>{const d=prorabPointDrag;if(!d||d.id!==e.pointerId)return move(e);const p=xy(e);d.last=p;if(!d.saved&&Math.hypot(p[0]-d.start[0],p[1]-d.start[1])<4)return;if(!d.saved){snapshot();d.saved=true;sel=xs=os=fs=dsel=-1;doorSelected=null;}prorabMovePoint(d,p);draw(d.row.kind==='vent'?'Вентиляция перемещается вдоль стены.':'Точка перемещается.');};
+ c.onpointerup=e=>{const d=prorabPointDrag;if(!d||d.id!==e.pointerId)return up(e);prorabPointDrag=null;if(d.saved){draw('Положение сохранено.');return;}prorabPointDialog(d.row.face,d.row.kind,d.row.offset,d.row);};
+ c.onpointercancel=e=>{const d=prorabPointDrag;if(!d||d.id!==e.pointerId)return cancel(e);prorabPointDrag=null;if(d.saved)s=rollbackSnapshot();draw();};
  $('prorabPoints').onclick=()=>{if(prorabPlacement){prorabPlacement=null;draw('Добавление точки отменено.')}else prorabPointMenu()};
  $('selectedWallPoint').onclick=()=>{const w=selectedWallCard();if(w)prorabPointMenu(w)};
 }
