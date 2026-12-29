@@ -38,13 +38,13 @@ function selectedWallCard(){
 }
 function updateSelectedWallCard(){
  const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;if(!w)return;
- const count=photosForWall(w.i,w.inner,w.side).length;
+ const count=photosForWall(w.i,w.inner,w.side).length,v=prorabWallDetail(w.i,w.inner,w.side);
  $('selectedWallTitle').textContent=wallTitle(w.i,w.inner,w.side);
- $('selectedWallDetail').textContent='Длина '+Math.round(w.L)+' мм · толщина '+(w.inner||!profile240(w.i)?Math.round(w.t):Math.min(...profile240(w.i).map(v=>v[1]))+'–'+Math.max(...profile240(w.i).map(v=>v[1])))+' мм · фото '+count;
+ $('selectedWallDetail').textContent=(v?prorabWallDescription(v):'Длина '+Math.round(w.L)+' мм')+' · фото '+count;
  $('thProfileButton240').hidden=w.inner;
- $('selectedWallView').textContent='Развёртка / фото'+(count?' ('+count+')':'');
+ $('selectedWallView').textContent='Стена / фото'+(count?' ('+count+')':'');
 }
 function bindSelectedWallCard(){
  $('selectedWallAdd').onclick=()=>{const w=selectedWallCard();if(w){pendingPhotoWall=wallPhotoRef(w.i,w.inner,w.side);$('pfile').click()}};
- $('selectedWallView').onclick=()=>{const w=selectedWallCard();if(w)openWallElevation(w.i,w.inner,w.side)};
+ $('selectedWallView').onclick=()=>{const w=selectedWallCard();if(w)prorabWallDialog(w.i,w.inner,w.side)};
 }

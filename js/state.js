@@ -1,7 +1,7 @@
 
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');
 let s={p:[],closed:false,m:[]},hist=[],future=[],historyFuture=[],sel=-1,dsel=-1,dm=null,menu=false,xm=null,xs=-1,z=.06,ox=40,oy=40,armed=false;
-try{const v=JSON.parse(localStorage.getItem('obmer'));if(OBMERCore.validDatabase({list:[{rooms:[{s:v}]}]}))s=v}catch(e){}
+try{const v=JSON.parse(localStorage.getItem('prorab'));if(OBMERCore.validDatabase({list:[{rooms:[{s:v}]}]}))s=v}catch(e){}
 const scr=p=>[p[0]*z+ox,p[1]*z+oy];
 const walls=()=>s.p.slice(0,s.closed?s.p.length:-1).map((a,i)=>[a,s.p[(i+1)%s.p.length],i]);
 const len=(a,b)=>Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));

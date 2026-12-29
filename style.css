@@ -140,3 +140,10 @@ body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.
 .cmp-grip254{color:var(--muted);font-size:15px}
 .cmp-drag-hint254{color:var(--muted);font-size:12px}
 .cmp-dragging254 .cmp-selected253{background:#234669;box-shadow:0 0 0 2px var(--accent);cursor:grabbing}
+
+/* Prorab keeps only measurement, openings (for net wall quantities) and photos. */
+#mebel,#d3,#quickBar230,#furn,#tools20,#thProfileButton240,#view,#dimlock,#olock,#xlock,#save,#savei,#column,#locks,#niche,#ceilings,#furniture250,#layers,#engineering,#network250,#routes21,#floor240,#features230,#sections230,#compare240,#tile240,#finish250,#finishes,#elevations,#innerDoorOptions,#dooroptions,#outerDetail22{display:none!important}
+#more>.row:nth-child(n+4){display:none!important}
+#more>.row:nth-child(2){display:flex}
+#more>.row:nth-child(3){display:flex}
+@media screen{footer .bar{grid-template-columns:repeat(2,minmax(0,1.4fr)) repeat(3,minmax(32px,.65fr))}.zone-table table{min-width:0}#selectedWallDetail{line-height:1.35}}

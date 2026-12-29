@@ -1,7 +1,7 @@
 {
- "name": "OBMER — обмер помещений",
- "short_name": "OBMER",
- "description": "Обмер помещений, планы стен, проёмы и экспорт для Archicad.",
+ "name": "Prorab — обмер помещений",
+ "short_name": "Prorab",
+ "description": "Замеры площади, стен и фотографии объекта.",
  "lang": "ru",
  "start_url": "./",
  "scope": "./",
