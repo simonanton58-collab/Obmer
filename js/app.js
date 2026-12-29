@@ -30,6 +30,7 @@ $('locks').onclick=locksDialog;
 let planGeometryCache;
 function cachedPlanGeometry(){const key=JSON.stringify([s.p,s.closed,s.x.map(w=>[w.a,w.b,w.t,w.kind,w.o]),s.o,s.t,s.tw,s.wallProfiles240,s.wallIds]);if(planGeometryCache?.key!==key)planGeometryCache={key,fc:faces(),outline:union(solids())};return planGeometryCache}
 function draw(msg){
+if(prorabPlacement)msg='Коснитесь стены для точки · кнопка «Отмена точки» отменяет действие.';$('prorabPoints').textContent=prorabPlacement?'Отмена точки':'Точки';
 if(!Number.isFinite(z)||z<=0)z=.06;
 const d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 c.width=W*d;c.height=H*d;g.scale(d,d);
@@ -102,7 +103,7 @@ if(layerOn('openings'))for(const w of s.x)for(const x of doors(w)){const q=gap(w
 fs=-1;
 if(layerOn('openings'))drawDoorSwings(segs,dimLabel,css);
 if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engineeringDims())paintDim(d,css('--muted'),1);heatPaint259();paintRoutes21();paintEngineering(boxes,dimLabel);
-if(layerOn('dimensions')&&layerOn("measures230"))for(const d of measureDims230())paintDim(d,"#b587e0",1.3);paintSupplement230(line,dimLabel);paintFloor240(line,dimLabel);paintNetworks250(line,dimLabel);
+if(layerOn('dimensions')&&layerOn("measures230"))for(const d of measureDims230())paintDim(d,"#b587e0",1.3);paintSupplement230(line,dimLabel);paintFloor240(line,dimLabel);paintNetworks250(line,dimLabel);prorabPaintPoints(boxes);
 placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
 $('part').hidden=xs<0||!!draftAction;$('more').hidden=!menu;
@@ -197,7 +198,7 @@ $('snapToggle').onclick=()=>{snapEnabled=!snapEnabled;draw()};
 $('draftmode').onchange=()=>{draftMode=$('draftmode').value;if(draftMode==='angle')draftAngle=Number($('draftangle').value)||0;draw()};
 $('draftangle').onchange=()=>{const v=Number($('draftangle').value);if(Number.isFinite(v))draftAngle=v;draw()};
 $('draftcancel').onclick=()=>{xm=null;draftAction=null;draftMarker=null;draw('Построение отменено.')};
-$('wall').onclick=()=>{tool20=null;s.layers={...s.layers,walls:true};xm=[];dm=null;draftAction=null;draftMarker=null;sel=dsel=xs=fs=os=-1;draw()};
+$('wall').onclick=()=>{prorabPlacement=null;tool20=null;s.layers={...s.layers,walls:true};xm=[];dm=null;draftAction=null;draftMarker=null;sel=dsel=xs=fs=os=-1;draw()};
 function startParallel(a,b){draftAngle=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;draftMode='parallel';$('wall').click();draw('Параллельное построение: выберите начало новой стены.')}
 $('xparallel').onclick=()=>{const w=s.x[xs];if(w)startParallel(w.a,w.b)};
 $('outerparallel').onclick=()=>{const w=walls()[sel];if(w)startParallel(w[0],w[1])};
@@ -397,7 +398,7 @@ function planks(){const L=+$('plen').value,res=+$('pres').value;if(!(L>=500&&res
 const total=P().rooms.reduce((t,r)=>t+(plinth(r.s)||0),0),partial=P().rooms.some(r=>roomModel(r.s).error);$('pout').textContent=(partial?'По распознанным планам: ':'')+`Плинтус ${total.toFixed(2)} м, с запасом ${(total*(1+res/100)).toFixed(2)} м: планок ${Math.ceil(total*(1+res/100)*1000/L-1e-9)} шт.`}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
-function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
+function go(i,j){prorabPlacement=null;db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
 function stats(r){const model=roomModel(r);return model.error?null:[model.total.area,model.total.perimeter,model.total.walls]}
 const dlg=$('dlg'),show=html=>{$('body').innerHTML=html;if(!dlg.open)dlg.showModal()};
 // Bluetooth rangefinder bridge. It discovers GATT services and exposes raw notifications;
@@ -925,5 +926,5 @@ function furnitureDimDialog(d){
  $('fdok').onclick=()=>{const v=$('fdv').value;if(v==='')return;const err=editFurnitureDistance(d,Number(v));if(err)return alert(err);dlg.close()};
  $('fdlock').onclick=()=>{toggleFurnitureAxis(d.item,d.axis);dlg.close()};
 }
-initTools20();installDoorDrag();bindSelectedWallCard();$('innerDetail22').onclick=()=>{const d=selectedDoorEntry();if(d&&!d.outer){const h=prompt('Высота дверного проёма, мм',doorRef(d)?.[2]??2100);if(h!==null){const err=setInnerDoorHeight(d.i,d.j,Number(h));if(err)alert(err)}}};norm();install230();install240();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
+initTools20();installDoorDrag();bindSelectedWallCard();$('innerDetail22').onclick=()=>{const d=selectedDoorEntry();if(d&&!d.outer){const h=prompt('Высота дверного проёма, мм',doorRef(d)?.[2]??2100);if(h!==null){const err=setInnerDoorHeight(d.i,d.j,Number(h));if(err)alert(err)}}};norm();install230();install240();installProrabPoints();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 

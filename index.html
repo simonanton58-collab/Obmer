@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru" translate="no" class="notranslate"><head><meta charset="utf-8"><meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Prorab v2.1 — обмер помещений</title>
+<title>Prorab v2.2 — обмер помещений</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d5fd1"><link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Prorab"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="application-name" content="Prorab"><meta name="description" content="Замеры площади, стен и фотографии объекта.">
@@ -15,7 +15,7 @@
 <canvas id="c" aria-label="План"></canvas>
 <footer>
 <div class="editor-scroll">
-<div id="info"></div><div class="row" id="zonebar" hidden><button id="zones">Помещения</button><button id="zonecolor" aria-pressed="true">Цвет: вкл</button></div><div id="hint" role="status"></div><div id="selectedWallCard" hidden><strong id="selectedWallTitle"></strong><div id="selectedWallDetail"></div><div class="row"><button id="selectedWallAdd">+ Фото стены</button><button id="thProfileButton240">Толщина по точкам</button><button id="selectedWallView">Стена / фото</button></div></div><div class="row" id="tools20" hidden><button id="tool20done">Готово</button><button id="tool20undo">− Точка</button><button id="tool20cancel">Отмена</button></div>
+<div id="info"></div><div class="row" id="zonebar" hidden><button id="zones">Помещения</button><button id="zonecolor" aria-pressed="true">Цвет: вкл</button></div><div id="hint" role="status"></div><div id="selectedWallCard" hidden><strong id="selectedWallTitle"></strong><div id="selectedWallDetail"></div><div class="row"><button id="selectedWallAdd">+ Фото стены</button><button id="selectedWallPoint">+ Точка</button><button id="thProfileButton240">Толщина по точкам</button><button id="selectedWallView">Стена / фото</button></div></div><div class="row" id="tools20" hidden><button id="tool20done">Готово</button><button id="tool20undo">− Точка</button><button id="tool20cancel">Отмена</button></div>
 <div class="row" id="drafttools" hidden><button id="snapToggle" aria-pressed="true">Привязки: вкл</button><select id="draftmode" aria-label="Направление стены"><option value="auto">Авто</option><option value="h">Горизонталь</option><option value="v">Вертикаль</option><option value="free">Свободно</option><option value="angle">Угол</option><option value="parallel" hidden>Параллельно</option></select><input id="draftangle" type="number" inputmode="decimal" value="45" aria-label="Угол в градусах" hidden><input id="splitoffset" type="number" inputmode="decimal" placeholder="От края, мм" aria-label="Расстояние от начала выбранной грани, мм" hidden><button id="splitapply" hidden>Разделить</button><button id="draftcancel" hidden>Отмена</button></div>
 <div class="row" id="edit" hidden><input id="len" type="number" inputmode="numeric" placeholder="Длина, мм" aria-label="Длина стены, мм"><button id="ok">Задать длину</button><button id="olock" hidden>Фиксировать</button></div>
 <div class="row" id="open" hidden><input id="ow" type="number" inputmode="numeric" placeholder="Ширина" aria-label="Ширина проёма, мм"><input id="of" type="number" inputmode="numeric" placeholder="Отступ" aria-label="Отступ от точки, мм"><button id="door">Дверь</button><button id="win">Окно</button><button id="view">Вид</button></div>
@@ -25,7 +25,7 @@
 <div id="doorMoveBar" class="row" hidden><button id="innerDoorOptions">Настройки двери</button><button id="innerDetail22">Высота проёма</button><button id="doorDelete21">Удалить проём</button><button id="doorDeselect">Снять выделение</button></div>
 <div id="opn" hidden><div class="row"><label style="flex:1">Ширина<input id="ov" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Отступ<input id="oo" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">Высота<input id="oh" type="number" inputmode="numeric" style="width:100%"></label><label style="flex:1">От пола<input id="os" type="number" inputmode="numeric" style="width:100%"></label></div><div class="row" style="margin-top:5px"><button id="dooroptions" hidden>Открывание</button><button id="outerDetail22">Обмер</button><button id="odel">Удалить проём</button></div></div>
 </div>
-<div class="row" id="quickBar230"><button id="measure230">Размер</button><button id="oneHand240">Одной рукой</button><button id="quick230">Быстрый режим</button></div><div class="row bar"><button id="wall">+ Стена</button><button id="d3">3D</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="redo" aria-label="Вернуть действие">↷</button><button id="menu" aria-label="Меню">⋯</button></div>
+<div class="row" id="quickBar230"><button id="measure230">Размер</button><button id="oneHand240">Одной рукой</button><button id="quick230">Быстрый режим</button></div><div class="row bar"><button id="wall">+ Стена</button><button id="prorabPoints">Точки</button><button id="d3">3D</button><button id="all">Обзор</button><button id="undo" aria-label="Отменить">↶</button><button id="redo" aria-label="Вернуть действие">↷</button><button id="menu" aria-label="Меню">⋯</button></div>
 </footer>
 <script src="js/core.js"></script>
 <script src="js/constraints.js"></script>
@@ -52,6 +52,7 @@
 <script src="js/work250.js"></script>
 <script src="js/work259.js"></script>
 <script src="js/prorab.js"></script>
+<script src="js/prorab-points.js"></script>
 <script src="js/app.js"></script>
 </body></html>
 

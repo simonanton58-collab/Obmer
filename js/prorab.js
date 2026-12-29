@@ -32,15 +32,15 @@ function prorabWallSvg(d){
 }
 function prorabWallDialog(i,inner=false,side=1){
  const v=prorabWallDetail(i,inner,side);if(!v)return;
- show('<b>'+esc(wallTitle(i,inner,side))+'</b><p>'+esc(prorabWallDescription(v))+'</p><p>До вычета проёмов: '+v.gross.toFixed(2)+' м² · проёмы: '+(v.gross-v.net).toFixed(2)+' м²</p>'+prorabWallSvg(v.d)+wallPhotoPanel(i,inner,side));
- bindWallPhotos(i,inner,side);
+ show('<b>'+esc(wallTitle(i,inner,side))+'</b><p>'+esc(prorabWallDescription(v))+'</p><p>До вычета проёмов: '+v.gross.toFixed(2)+' м² · проёмы: '+(v.gross-v.net).toFixed(2)+' м²</p>'+prorabWallSvg(v.d)+'<button id="prWallPoint">+ Инженерная точка</button>'+prorabPointList(prorabPointsOnWall(i,inner,side),true)+wallPhotoPanel(i,inner,side));
+ bindWallPhotos(i,inner,side);$('prWallPoint').onclick=()=>prorabPointMenu({i,inner,side});bindProrabPointList(prorabPointsOnWall(i,inner,side),()=>prorabWallDialog(i,inner,side));
 }
 function prorabReport(){
- dlg.close();const options={paper:'A4',orientation:'landscape',engineering:false,furniture:false,ceilings:false,legend:false,extraGeometry:false,scale:0,sheetKind:'overview'},project=P(),album=albumComposer(project,options),original=s,j0=db.j,x0=xs,printed=new Set();
+ dlg.close();const options={paper:'A4',orientation:'landscape',engineering:false,furniture:false,ceilings:false,legend:false,prorabPoints:true,extraGeometry:false,scale:0,sheetKind:'overview'},project=P(),album=albumComposer(project,options),original=s,j0=db.j,x0=xs,printed=new Set();
  try{project.rooms.forEach((r,j)=>{
   s=r.s;db.j=j;xs=-1;
   album.plan(r.name+' · Обмерный план',planPrintSvg(options));
-  album.tables(r.name+' · Площади',[['Площади помещений',roomTable(roomModel(s))]]);
+  album.tables(r.name+' · Площади',[['Площади помещений',roomTable(roomModel(s))],...(prorabPointRows().length?[['Инженерные точки',prorabPointList(prorabPointRows())]]:[])]);
   for(const e of pdfElevationEntries()){
    const attached=photosForWall(e.i,e.inner,e.side);if(!attached.length)continue;
    const v=prorabWallDetail(e.i,e.inner,e.side);if(!v)continue;

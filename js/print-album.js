@@ -25,7 +25,7 @@ function planSheetSet(options){
  return output;
 }
 function planPrintSvg(options,nominal=options.scale||50,attempt=0){
- const parts=[],pts=[],oldZ=z,kind=options.sheetKind||'combined',rows=options.engineering===false?[]:sheetKindRows(kind),routes=options.engineering===false?[]:sheetKindRoutes(kind),legend=options.legend!==false&&['plumbing','electrical','ceilings','combined'].includes(kind)?legend22(rows.concat(routes.filter(r=>r.kind!=='cable').map(r=>({kind:r.kind}))),kind):'';z=4/nominal;
+ const parts=[],pts=[],oldZ=z,kind=options.sheetKind||'combined',rows=options.engineering===false?[]:sheetKindRows(kind),routes=options.engineering===false?[]:sheetKindRoutes(kind),legend=options.prorabPoints&&prorabPointRows().length?prorabPointLegend():options.legend!==false&&['plumbing','electrical','ceilings','combined'].includes(kind)?legend22(rows.concat(routes.filter(r=>r.kind!=='cable').map(r=>({kind:r.kind}))),kind):'';z=4/nominal;
  const add=(...p)=>pts.push(...p),pt=p=>p.map(v=>Math.round(v*10)/10).join(','),line=(a,b,col='#343c43',w=1,dash=false)=>{add(a,b);parts.push('<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width="'+w*nominal*.22+'"'+(dash?' stroke-dasharray="'+nominal*1.4+' '+nominal*.9+'"':'')+'/>')},
  poly=(q,fill,stroke='#343c43')=>{add(...q);parts.push('<polygon points="'+q.map(pt).join(' ')+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+nominal*.19+'"/>')},
  label=(p,t,col='#343c43',rot=0,size=2.5)=>{const a=size*nominal,txt=String(t);const angle=rot*Math.PI/180,tx=txt.length*a*.35,rx=Math.abs(Math.cos(angle))*tx+Math.abs(Math.sin(angle))*a,ry=Math.abs(Math.sin(angle))*tx+Math.abs(Math.cos(angle))*a;add([p[0]-rx,p[1]-ry],[p[0]+rx,p[1]+ry]);parts.push('<text x="'+p[0]+'" y="'+p[1]+'" transform="rotate('+rot+' '+p[0]+' '+p[1]+')" fill="'+col+'" font-size="'+a+'" text-anchor="middle" paint-order="stroke" stroke="white" stroke-width="'+a*.18+'">'+esc(txt)+'</text>')};
@@ -48,6 +48,7 @@ function planPrintSvg(options,nominal=options.scale||50,attempt=0){
   if(options.engineering!==false&&options.plumbing!==false&&['heating','combined'].includes(kind)){for(const f of heatCollectors259()){poly(fpts(f),'#f1ede5','#807468');label([f.x,f.y],furnitureName22(f),'#61574c',0,1.8)}for(const r of heatLoops259()){const h=heatGeometry259(r);if(!h)continue;line(...h.inlet,'#d32f2f',1,true);line(...h.outlet,'#1976d2',1,true);for(let i=1;i<h.p.length;i++)line(h.p[i-1],h.p[i],heatColor259(r),1.2);label(h.p[Math.floor(h.p.length/2)],'К'+r.port+' · '+(h.total/1000).toFixed(1)+' м',heatColor259(r),0,1.8)}}
   for(const r of routes){for(let i=1;i<r.p.length;i++)line(r.p[i-1],r.p[i],routeTypes[r.kind]?.[1]||'#888',1.8,r.kind==='cable');if(r.p.length)label(r.p[0],routeName21(r)+' '+(routeLength21(r)/1000).toFixed(2)+' м',routeTypes[r.kind]?.[1]||'#888',0,2)}
 
+  if(options.prorabPoints){const q=prorabPointSvgParts(z);parts.push(...q.parts);pts.push(...q.pts)}
  }finally{z=oldZ}
  if(!pts.length)return '<p>План пуст.</p>';
  const X=pts.map(p=>p[0]),Y=pts.map(p=>p[1]),pad=nominal*3,x=Math.min(...X)-pad,y=Math.min(...Y)-pad,w=Math.max(...X)-x+pad,h=Math.max(...Y)-y+pad;
