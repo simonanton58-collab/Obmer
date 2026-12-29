@@ -37,7 +37,7 @@ function selectedWallCard(){
  return null;
 }
 function updateSelectedWallCard(){
- const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;if(!w)return;
+ const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;$('acBasketAdd').hidden=!w||w.inner||!s.closed;if(!w)return;
  const count=photosForWall(w.i,w.inner,w.side).length,v=prorabWallDetail(w.i,w.inner,w.side);
  $('selectedWallTitle').textContent=wallTitle(w.i,w.inner,w.side);
  $('selectedWallDetail').textContent=(v?prorabWallDescription(v):'Длина '+Math.round(w.L)+' мм')+' · фото '+count+' · точки '+prorabPointsOnWall(w.i,w.inner,w.side).length;

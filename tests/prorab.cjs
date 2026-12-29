@@ -80,3 +80,15 @@ assert.deepEqual(json("prorabPointRows().filter(r=>r.kind==='drain').at(-1).p"),
 assert.equal(run('prorabPlacement'),null);
 assert(run('OBMERCore.validDatabase(db)'));
 console.log('Prorab: free placement by tap and unrestricted pipe drag OK');
+run("s={p:[[0,0],[5000,0],[5000,4000],[0,4000]],m:[],closed:true,x:[{a:[2500,0],b:[2500,4000],t:120}],o:[],h:2700,t:200};norm();fit();draw()");
+assert.equal(run("acBasketSave(acWall(0),2700,1000,450)"),'');
+assert.deepEqual(json("acBasketRows()[0].q"),[[2700,-200],[3700,-200],[3700,-650],[2700,-650]]);
+console.log('interior corner stations:',json('acWallCorners(acWall(0))'));
+assert.equal(run('acBasketDims()[0].value'),140);
+assert.deepEqual(json('acBasketDims()[0].ea'),[2560,0]);
+run("var bt=acBasketHits[0],bp=[(bt.box[0]+bt.box[2])/2,(bt.box[1]+bt.box[3])/2];c.onpointerdown({pointerId:24,clientX:bp[0],clientY:bp[1]});c.onpointermove({pointerId:24,clientX:bp[0]+300*z,clientY:bp[1]});c.onpointerup({pointerId:24,clientX:bp[0]+300*z,clientY:bp[1]})");
+assert.equal(run('acBasketRows()[0].x'),3000);
+assert.equal(run('acBasketDims()[0].value'),440);
+assert.match(run("planPrintSvg({sheetKind:'overview',engineering:false,furniture:false,legend:false})"),/КД/);
+run("prorabReport()");assert.match(element('print').innerHTML,/440/);
+console.log('AC basket: exterior side, actual interior partition corner, touch drag and PDF dimension OK');
