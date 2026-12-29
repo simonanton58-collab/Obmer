@@ -654,13 +654,15 @@ const fpts=(o,d=o.d,y=0)=>{const a=o.r*Math.PI/180,co=Math.cos(a),si=Math.sin(a)
 const fhit=(o,p)=>{const a=o.r*Math.PI/180,dx=(p[0]-ox)/z-o.x,dy=(p[1]-oy)/z-o.y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<o.w/2&&Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<o.d/2};
 // 3D shapes: [u0,u1,v0,v1,z0,z1,colour,farEdge?]; v=-d/2 is the back, farEdge=[u2,u3] makes a trapezoid.
 const MATS={'':null,'Белый':[238,236,230],'Дуб':[176,134,92],'Орех':[112,82,60],'Графит':[84,88,96],'Синий':[112,142,180],'Зелёный':[126,156,128],'Бежевый':[210,194,170]};
-function parts(o){const cfg=compositeParts250(o);if(cfg)return cfg;if(OBMEREquipment.catalog[o.k])return OBMEREquipment.parts(o);const W=o.w/2,D=o.d/2,h=o.h,out=[],P=(...a)=>out.push(a),M=MATS[o.m],white=[240,238,232],wood=[156,116,82],dark=[62,66,74],steel=[178,186,194],water=[168,210,232],body=M||white,cloth=M||[122,148,178],timber=M||wood;
+function furnitureColorAllowed257(o){return !!(o&& (validComposite250(o.composite250)||['kitchen','bed','sofa','table','chair','wardrobe','desk','dresser','custom'].includes(o.k)))}
+function furnitureColorOptions257(empty='По умолчанию'){return Object.keys(MATS).map(n=>'<option value="'+esc(n)+'">'+esc(n||empty)+'</option>').join('')}
+function parts(o){const cfg=compositeParts250(o);if(cfg)return cfg;if(OBMEREquipment.catalog[o.k])return OBMEREquipment.parts(o);const W=o.w/2,D=o.d/2,h=o.h,out=[],P=(...a)=>out.push(a),M=furnitureColorAllowed257(o)?MATS[o.m]:null,white=[240,238,232],wood=[156,116,82],dark=[62,66,74],steel=[178,186,194],water=[168,210,232],body=M||white,cloth=M||[122,148,178],timber=M||wood;
 const oval=(cu,cv,ru,rv,z0,z1,col)=>{const n=8;for(let i=0;i<n;i++){const v0=cv-rv+2*rv*i/n,v1=cv-rv+2*rv*(i+1)/n,half=v=>ru*Math.sqrt(Math.max(.04,1-((v-cv)/rv)**2));P(cu-half(v0),cu+half(v0),v0,v1,z0,z1,col,[cu-half(v1),cu+half(v1)])}};
 const legs=(z0,z1,s,col)=>{for(const u of[-W+30,W-30-s])for(const v of[-D+30,D-30-s])P(u,u+s,v,v+s,z0,z1,col)};
 const tap=(u,v,z)=>{P(u-18,u+18,v,v+36,z,z+230,steel);P(u-14,u+14,v+36,v+170,z+205,z+230,steel);P(u+30,u+85,v+5,v+30,z,z+60,steel)};
 const fronts=(v0,v1,z0,z1,col,hz)=>{const n=Math.max(1,Math.round(o.w/600)),m=o.w/n;for(let i=0;i<n;i++){const u=-W+i*m;P(u+3,u+m-3,v0,v1,z0,z1,col);P(u+m/2-80,u+m/2+80,v1,v1+28,hz,hz+18,dark)}};
 if(o.k=='kitchen'){const n=Math.max(1,Math.round(o.w/600)),m=o.w/n;
-P(-W,W,-D,D-70,0,100,dark);fronts(-D,D-30,100,h-40,body,h-110);P(-W,W,-D,D+10,h-40,h,wood);
+P(-W,W,-D,D-70,0,100,dark);fronts(-D,D-30,100,h-40,body,h-110);P(-W,W,-D,D+10,h-40,h,M||wood);
 P(-W+m*.15,-W+m*.85,-D+110,D-90,h,h+5,steel);P(-W+m*.22,-W+m*.78,-D+150,D-130,h+5,h+8,dark);tap(-W+m*.5,-D+45,h);
 if(n>2){const u=-W+m*(n-1);P(u+m*.08,u+m*.92,-D+60,D-60,h,h+8,dark);for(const a of[.3,.7])for(const v of[-D+180,D-180])oval(u+m*a,v,70,70,h+8,h+12,steel)}
 P(-W,W,-D,-D+15,h,h+560,[196,206,202]);fronts(-D,-D+320,h+560,h+1280,body,h+590)}
@@ -691,8 +693,8 @@ function drawFurniture(segs){const css=n=>getComputedStyle(document.documentElem
 (s.f||[]).forEach((o,i)=>{const q=fpts(o).map(scr),col=css(i==fs?'--accent':'--muted');g.beginPath();q.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle=css('--panel');g.fill();g.strokeStyle=col;g.lineWidth=i==fs?3:1.2;g.stroke();
 q.forEach((p,j)=>segs.push([p,q[(j+1)%4]]));const b=fpts(o,0,-o.d/2+Math.min(80,o.d/5)).map(scr);g.beginPath();g.moveTo(...b[0]);g.lineTo(...b[1]);g.stroke();
 g.font='11px system-ui';g.textAlign='center';g.fillStyle=col;const modules=cabinetPlan253(o);if(modules.length){for(const [i,m] of modules.entries()){if(i){g.beginPath();g.moveTo(...scr(m.q[0]));g.lineTo(...scr(m.q[3]));g.stroke()}const name=cabinetKinds250[m.kind];if(g.measureText(name).width+8<Math.min(m.w,o.d)*z)g.fillText(name,...scr(m.center))}return}const n=furnitureName22(o);if(g.measureText(n).width<Math.max(o.w,o.d)*z-6){const c0=scr([o.x,o.y]);g.save();g.translate(...c0);if((o.r%180==0)!=(o.w>=o.d))g.rotate(-Math.PI/2);g.fillText(n,0,4);g.restore()}});
-$('furn').hidden=fs<0}
-function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fz').value=o.z0||0;$('fm').innerHTML=Object.keys(MATS).map(n=>`<option value="${n}">${n||'Материал'}</option>`).join('');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
+$('furn').hidden=fs<0;if(fs>=0){$('fm').hidden=!furnitureColorAllowed257(s.f[fs]);$('fm').value=s.f[fs].m||''}}
+function fpick(i){fs=i;sel=dsel=xs=os=-1;const o=s.f[i];$('fw').value=o.w;$('fd').value=o.d;$('fh').value=o.h;$('fz').value=o.z0||0;$('fm').innerHTML=furnitureColorOptions257('Цвет мебели');$('fm').value=o.m||'';draw('Перетаскивайте предмет или нажмите на размер для точной привязки.')}
 function fsnap(o){const q=fpts(o),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),box=[[Math.min(...X),Math.max(...X)],[Math.min(...Y),Math.max(...Y)]],best=[151,151];
 const lines=walls().map(([a,b])=>[a,b,0]).concat(s.x.map(w=>[w.a,w.b,w.t/2]));
 for(const[a,b,half]of lines)for(const k of[0,1]){if(Math.abs(a[k]-b[k])>60)continue;const m=1-k;if(box[m][1]<Math.min(a[m],b[m])||box[m][0]>Math.max(a[m],b[m]))continue;
@@ -702,7 +704,7 @@ $('mebel').onclick=()=>{tool20=null;s.layers={...s.layers,furniture:true};draftA
 $('openAdvanced250').onclick=furnitureAdvanced250;$('openLibrary22').onclick=libraryDialog22;dlg.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const[n,w,d,h]=FURN[b.dataset.m];dlg.close();snapshot();xm=dm=null;s.f.push({k:b.dataset.m,x:Math.round((c.clientWidth/2-ox)/z/10)*10,y:Math.round((c.clientHeight/2-oy)/z/10)*10,w,d,h,r:0,z0:OBMEREquipment.elevation[b.dataset.m]||0});fpick(s.f.length-1)})};
 for(const[id,key]of[['fw','w'],['fd','d'],['fh','h']])$(id).onchange=()=>{const v=+$(id).value;if(fs<0||!(v>=50&&v<=10000))return draw('Размер от 50 до 10000 мм.');snapshot();s.f[fs][key]=v;draw()};
 $('fz').onchange=()=>{const v=+$('fz').value;if(fs<0||!Number.isFinite(v)||v<0||v>20000)return draw('Высота от пола 0–20000 мм.');snapshot();s.f[fs].z0=v;draw()};
-$('fm').onchange=()=>{snapshot();s.f[fs].m=$('fm').value;draw()};
+$('fm').onchange=()=>{const o=s.f[fs],m=$('fm').value;if(!furnitureColorAllowed257(o)||!Object.hasOwn(MATS,m))return;snapshot();o.m=m;draw()};
 $('frot').onclick=()=>{snapshot();s.f[fs].r=(s.f[fs].r+90)%360;fsnap(s.f[fs]);draw()};
 $('fcopy').onclick=()=>{snapshot();const o=s.f[fs];const copy={...o,x:o.x+200,y:o.y+200};delete copy.fixed;delete copy.anchor230;s.f.push(copy);fpick(s.f.length-1)};
 $('fSaveLibrary22').onclick=()=>{const f=s.f[fs];if(f)libraryEdit22(-1,{...f,name:furnitureName22(f)})};$('fdel').onclick=()=>{snapshot();s.f.splice(fs,1);fs=-1;draw()};
