@@ -147,7 +147,7 @@ function zoom(k,m){const n=Math.max(.01,Math.min(1,z*k));ox=m[0]-(m[0]-ox)*n/z;o
 const two=()=>{const[a,b]=[...F.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1])||1,[(a[0]+b[0])/2,(a[1]+b[1])/2]]};
 let drag=null,dimDrag=null;
 c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);const p=xy(e);
-const dh=!tool20&&!xm&&!draftAction&&!dm&&layerOn('dimensions')&&!serviceHits.some(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<11)&&hitDimension(p);if(dh){dimDrag={id:dh.id,start:p,normal:dimLayout(dh).n,initial:Number(s.dimOffsets?.[dh.id])||0,saved:false};F.set(e.pointerId,p);moved=false;return}
+const dh=!tool20&&!xm&&!draftAction&&!dm&&layerOn('dimensions')&&!serviceHits.some(r=>serviceHit252(r,p))&&hitDimension(p);if(dh){dimDrag={id:dh.id,start:p,normal:dimLayout(dh).n,initial:Number(s.dimOffsets?.[dh.id])||0,saved:false};F.set(e.pointerId,p);moved=false;return}
 if(!F.size){moved=false;start=p;drag=null;const w=s.x[xs];
 if(w&&!xm&&!dm&&!draftAction&&!tool20){const near_=q=>Math.hypot(scr(q)[0]-p[0],scr(q)[1]-p[1])<24,end=near_(w.a)?'a':near_(w.b)?'b':near(w.a,w.b,p).d<24?'m':null;if(end)drag={w,end,a:[...w.a],b:[...w.b],anchors:slidingAnchors(w),links:partitionLinks(w),saved:false}}}else{moved=true;drag=null}F.set(e.pointerId,p)};
 c.onpointermove=e=>{const old=F.get(e.pointerId);if(!old)return;const p=xy(e);
@@ -776,7 +776,7 @@ dlg.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=Math.round(+$
 const labelAt=p=>labels.find(l=>p[0]>=l.box[0]-6&&p[0]<=l.box[2]+6&&p[1]>=l.box[1]-6&&p[1]<=l.box[3]+6);
 let held=null;
 {const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel;
-c.onpointerdown=e=>{const p=xy(e),o=s.o[os];const handle=(o&&oseg(o)?.some(q=>Math.hypot(...scr(q).map((v,i)=>v-p[i]))<24))||(s.x[xs]&&[s.x[xs].a,s.x[xs].b].some(q=>Math.hypot(...scr(q).map((v,i)=>v-p[i]))<18));const l=!tool20&&!serviceHits.some(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<11)&&!handle&&!F.size&&!held&&!odrag&&!xm&&!dm&&!draftAction&&labelAt(p);if(l){c.setPointerCapture(e.pointerId);held={id:e.pointerId,l,p,e:{pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY}};return}if(held){if(!held.moved)down(held.e);held=null}if(!F.size&&!odrag&&o&&!xm&&!dm&&!draftAction){const q=oseg(o),dist=a=>{const t=scr(a);return Math.hypot(t[0]-p[0],t[1]-p[1])},end=dist(q[0])<24?'a':dist(q[1])<24?'b':near(q[0],q[1],p).d<24?'m':null;
+c.onpointerdown=e=>{const p=xy(e),o=s.o[os];const handle=(o&&oseg(o)?.some(q=>Math.hypot(...scr(q).map((v,i)=>v-p[i]))<24))||(s.x[xs]&&[s.x[xs].a,s.x[xs].b].some(q=>Math.hypot(...scr(q).map((v,i)=>v-p[i]))<18));const l=!tool20&&!serviceHits.some(r=>serviceHit252(r,p))&&!handle&&!F.size&&!held&&!odrag&&!xm&&!dm&&!draftAction&&labelAt(p);if(l){c.setPointerCapture(e.pointerId);held={id:e.pointerId,l,p,e:{pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY}};return}if(held){if(!held.moved)down(held.e);held=null}if(!F.size&&!odrag&&o&&!xm&&!dm&&!draftAction){const q=oseg(o),dist=a=>{const t=scr(a);return Math.hypot(t[0]-p[0],t[1]-p[1])},end=dist(q[0])<24?'a':dist(q[1])<24?'b':near(q[0],q[1],p).d<24?'m':null;
 if(end){c.setPointerCapture(e.pointerId);odrag={id:e.pointerId,end,off:o.off,wd:o.wd,start:p,moved:false,lim:olimits(os)};return}}down(e)};
 c.onpointermove=e=>{if(held&&e.pointerId==held.id){const p=xy(e);const d=[p[0]-held.p[0],p[1]-held.p[1]],l=held.l.dim;if(!held.moved){if(Math.hypot(...d)<8)return;snapshot();held.moved=true;held.initial=Number(s.dimOffsets[l.id])||0}const n=dimLayout(l).n;s.dimOffsets[l.id]=Math.round(held.initial+(d[0]*n[0]+d[1]*n[1])/z);return draw('Размер перемещается. Короткое нажатие — редактирование.')}if(!odrag||e.pointerId!=odrag.id)return move(e);const p=xy(e),dx=p[0]-odrag.start[0],dy=p[1]-odrag.start[1];if(!odrag.moved){if(Math.hypot(dx,dy)<8)return;snapshot();odrag.moved=true}
 const o=s.o[os],[a,b]=walls()[o.w],l=Math.hypot(b[0]-a[0],b[1]-a[1]),d=Math.round((dx*(b[0]-a[0])+dy*(b[1]-a[1]))/l/z/10)*10,[lo,hi]=odrag.lim,cl=(v,x,y)=>Math.round(Math.max(x,Math.min(y,v)));
@@ -884,7 +884,7 @@ function doorDragHit(p){
 }
 function installDoorDrag(){
  const down=c.onpointerdown,move=c.onpointermove,up=c.onpointerup,cancel=c.onpointercancel,oldTap=tap;
- tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e),r=serviceHits.find(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12);if(r)return serviceGroupDialog(r.rows||[r])}if(!xm&&!dm&&!draftAction&&!tool20&&['furnitureGap','engineering'].includes(labelAt(xy(e))?.dim.kind))return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
+ tap=e=>{if(!xm&&!dm&&!draftAction&&!tool20){const p=xy(e),r=serviceHits.find(r=>serviceHit252(r,p));if(r)return serviceGroupDialog(r.rows||[r])}if(!xm&&!dm&&!draftAction&&!tool20&&['furnitureGap','engineering'].includes(labelAt(xy(e))?.dim.kind))return askDim(labelAt(xy(e)).dim);if(!xm&&!dm&&!draftAction&&!tool20&&layerOn('openings')){const hit=doorDragHit(xy(e));if(hit)return selectDoorForMove(hit.entry)}doorSelected=null;oldTap(e)};
  c.oncontextmenu=e=>e.preventDefault();
  c.onpointerdown=e=>{
   const p=xy(e);
@@ -894,7 +894,7 @@ function installDoorDrag(){
    F.set(first.id,first.last);F.set(e.pointerId,p);moved=true;drag=dimDrag=null;c.setPointerCapture(e.pointerId);draw();return;
   }
   if(!F.size&&!xm&&!dm&&!draftAction&&!tool20&&!held&&!odrag&&!fdrag&&layerOn('openings')){
-   if(['furnitureGap','engineering'].includes(labelAt(p)?.dim.kind)||serviceHits.some(r=>Math.abs(p[0]-r.x)<12&&Math.abs(p[1]-r.y)<12))return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
+   if(['furnitureGap','engineering'].includes(labelAt(p)?.dim.kind)||serviceHits.some(r=>serviceHit252(r,p)))return down(e);const hit=doorDragHit(p);if(hit){c.setPointerCapture(e.pointerId);doorDrag={...hit,id:e.pointerId,start:p,last:p,saved:false};return}
   }
   down(e);
  };
