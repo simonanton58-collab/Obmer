@@ -1,6 +1,6 @@
 {
- "name": "OBMER — обмер помещений",
- "short_name": "OBMER",
+ "name": "Мастер — обмер помещений",
+ "short_name": "Мастер",
  "description": "Обмер помещений, планы стен, проёмы и экспорт для Archicad.",
  "lang": "ru",
  "start_url": "./",
