@@ -17,6 +17,7 @@ function planSheetSet(options){
  if(options.furniture!==false&&(s.f||[]).length)list.push(['furniture','Мебель и оборудование']);
  if(options.engineering!==false&&options.electrical!==false&&(sheetKindRows('electrical',rows).length||sheetKindRoutes('electrical').length))list.push(['electrical','План электрики']);
  if(options.engineering!==false&&options.plumbing!==false&&(sheetKindRows('plumbing',rows).length||sheetKindRoutes('plumbing').length))list.push(['plumbing','План сантехники']);
+ if(options.engineering!==false&&options.plumbing!==false&&heatLoops259().length)list.push(['heating','План водяного тёплого пола']);
  if(options.ceilings!==false&&(s.closed||(s.ceilings||[]).length||sheetKindRows('ceilings',rows).length))list.push(['ceilings','План потолков и вентиляции']);
  const output=list.map(([sheetKind,title])=>({sheetKind,title,html:planPrintSvg({...options,sheetKind})}));
  const readScale=html=>Number(html.match(/Масштаб 1:(\d+)/)?.[1])||0,max=Math.max(0,...output.map(v=>readScale(v.html)));
@@ -44,6 +45,7 @@ function planPrintSvg(options,nominal=options.scale||50,attempt=0){
    const n=r.face?.n||[0,1],binding=bindings.get(serviceId(r))||group,anchor=serviceAnchor251(binding),step=serviceStep251(binding);if(!anchor||group.includes(anchor.r))label([r.p[0]+n[0]*nominal*4,r.p[1]+n[1]*nominal*4],'H '+[...new Set(binding.map(v=>v.h))].join('/')+(step?' · '+step:''),parts0.length===1?parts0[0].col:'#65717c',0,1.9)
   }
   if(options.network250)for(const n of networkSegments250().filter(n=>kind==='combined'||kind==='electrical'&&['circuit','control'].includes(n.kind)||kind==='plumbing'&&['cold','hot','drain'].includes(n.kind))){line(n.a,n.b,networkKinds250[n.kind][1],1,true);label([(n.a[0]+n.b[0])/2,(n.a[1]+n.b[1])/2],n.name,networkKinds250[n.kind][1],0,2)}
+  if(options.engineering!==false&&options.plumbing!==false&&['heating','combined'].includes(kind)){for(const f of heatCollectors259()){poly(fpts(f),'#f1ede5','#807468');label([f.x,f.y],furnitureName22(f),'#61574c',0,1.8)}for(const r of heatLoops259()){const h=heatGeometry259(r);if(!h)continue;line(...h.inlet,'#d32f2f',1,true);line(...h.outlet,'#1976d2',1,true);for(let i=1;i<h.p.length;i++)line(h.p[i-1],h.p[i],heatColor259(r),1.2);label(h.p[Math.floor(h.p.length/2)],'К'+r.port+' · '+(h.total/1000).toFixed(1)+' м',heatColor259(r),0,1.8)}}
   for(const r of routes){for(let i=1;i<r.p.length;i++)line(r.p[i-1],r.p[i],routeTypes[r.kind]?.[1]||'#888',1.8,r.kind==='cable');if(r.p.length)label(r.p[0],routeName21(r)+' '+(routeLength21(r)/1000).toFixed(2)+' м',routeTypes[r.kind]?.[1]||'#888',0,2)}
 
  }finally{z=oldZ}
