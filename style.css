@@ -132,3 +132,11 @@ body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.
 .cmp-actions253{display:grid;grid-template-columns:1fr 1.65fr;gap:6px;background:var(--panel);padding:5px 0;position:sticky;bottom:0}
 .cmp-actions253 button{min-height:44px}.cmp-primary253{background:#2469ce;color:#fff;border-color:#2469ce;font-weight:650}.cmp-primary253:disabled{opacity:.5}
 .cmp-start253{display:grid;gap:8px}.cmp-start253 button{display:grid;text-align:left;gap:4px;padding:13px;min-height:58px}.cmp-start253 strong{font-size:16px}.cmp-start253 small{color:var(--muted)}
+
+/* Finger reordering: wrapped cards, pointer drag on each card. */
+.cmp-list253{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));overflow:visible;gap:6px;touch-action:pan-y}
+.cmp-card253{min-width:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.cmp-card253 strong{overflow-wrap:anywhere}
+.cmp-grip254{color:var(--muted);font-size:15px}
+.cmp-drag-hint254{color:var(--muted);font-size:12px}
+.cmp-dragging254 .cmp-selected253{background:#234669;box-shadow:0 0 0 2px var(--accent);cursor:grabbing}
