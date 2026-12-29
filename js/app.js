@@ -308,8 +308,20 @@ $('redo').onclick=()=>historyStep(future,hist);
 $('clear').onclick=()=>{if(!armed){armed=true;return draw('Нажмите «Очистить» ещё раз, чтобы удалить план.')}
 armed=false;resetDraft();snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=fs=os=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
 $('save').hidden=false;
-$('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
-saveFile(ifc(),'obmer.ifc','application/x-step');draw('Файл obmer.ifc отправлен в «Загрузки».')};
+$('savei').onclick=prorabIfcDialog;
+function prorabIfcDialog(){
+ show('<b>Экспорт для Archicad</b><label>План<select id="prIfcPlan">'+P().rooms.map((r,j)=>'<option value="'+j+'" '+(j===db.j?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label><p>IFC 2x3: стены, проёмы, помещения и инженерные точки. Высота стояков условная, по высоте помещения.</p><button id="prIfcDownload">Скачать IFC</button>');
+ $('prIfcDownload').value='';$('prIfcPlan').value=String(db.j);
+ $('prIfcDownload').onclick=()=>prorabIfcDownload(Number($('prIfcPlan').value));
+}
+function prorabIfcDownload(j){
+ const project=P(),r=project.rooms[j];if(!r)return;
+ const original=s,j0=db.j;let file;
+ try{s=r.s;db.j=j;if(!s.x?.length&&!faces().some(w=>w.t)){alert('На выбранном плане нет стен с толщиной.');return;}file=ifc();}
+ finally{s=original;db.j=j0;}
+ const name=(project.name+' - '+r.name).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_')+'.ifc';
+ saveFile(file,name,'application/x-step');dlg.close();draw('IFC подготовлен для Archicad.');
+}
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 saveFile(dxf(),'obmer.dxf','application/dxf');draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -495,8 +507,8 @@ function roomEditor(index){
 $('zones').onclick=roomList;$('zonecolor').onclick=()=>{zoneColors=!zoneColors;draw()};
 function summary(){
  const models=P().rooms.map(r=>({name:r.name,model:roomModel(r.s)})),total=OBMERRooms.totals(models.flatMap(r=>r.model.rooms)),incomplete=models.some(r=>r.model.error);
- show('<b>Сводка: '+esc(P().name)+'</b><table><tr><th>План</th><th>Пол, м²</th><th>Стены, м²</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="2">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table>'+models.map(r=>'<b>Помещения: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<button id="pdf">PDF-отчёт</button>');
- $('pdf').onclick=prorabReport;
+ show('<b>Сводка: '+esc(P().name)+'</b><table><tr><th>План</th><th>Пол, м²</th><th>Стены, м²</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="2">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table>'+models.map(r=>'<b>Помещения: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<button id="pdf">PDF-отчёт</button><button id="prIfcSummary">Archicad (IFC)</button>');
+ $('pdf').onclick=prorabReport;$('prIfcSummary').onclick=prorabIfcDialog;
 }
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
 $('rooms').onchange=()=>go(db.i,+$('rooms').value);

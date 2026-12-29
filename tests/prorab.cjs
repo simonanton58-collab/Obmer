@@ -92,3 +92,28 @@ assert.equal(run('acBasketDims()[0].value'),440);
 assert.match(run("planPrintSvg({sheetKind:'overview',engineering:false,furniture:false,legend:false})"),/КД/);
 run("prorabReport()");assert.match(element('print').innerHTML,/440/);
 console.log('AC basket: exterior side, actual interior partition corner, touch drag and PDF dimension OK');
+
+// IFC for Archicad: actual free coordinates, wall marker geometry and separate water risers.
+run("s.o=[{w:0,t:'w',off:500,wd:1000,ht:1200,sill:900}];prorabFreePointAdd('drain',[1800,1900]);prorabFreePointAdd('waterEntry',[1100,1200]);prorabPointSave(face21(0,false,1),'vent',3500,2400,{width:250,depth:100});s.f=[{k:'bed',x:2000,y:2000,w:1600,d:2000,h:500,r:0}];draw()");
+const exported=run('ifc()');
+assert.match(exported,/FILE_SCHEMA\(\('IFC2X3'\)\)/);
+assert.match(exported,/IFCWALLSTANDARDCASE/);
+assert.match(exported,/IFCWINDOW/);
+assert.match(exported,/IFCSPACE/);
+assert.equal((exported.match(/=IFCCIRCLEPROFILEDEF\(/g)||[]).length,3);
+assert.equal((exported.match(/=IFCBUILDINGELEMENTPROXY\(/g)||[]).length,4);
+assert.match(exported,/IFCCARTESIANPOINT\(\(1800\.,-1900\.\)\)/);
+assert.match(exported,/IFCCARTESIANPOINT\(\(1070\.,-1200\.\)\)/);
+assert.match(exported,/IFCCARTESIANPOINT\(\(1130\.,-1200\.\)\)/);
+assert.match(exported,/IFCBOOLEAN\(\.F\.\)/);
+assert.doesNotMatch(exported,/IFCFURNISHINGELEMENT|NaN|Infinity|undefined/);
+const ids=new Set([...exported.matchAll(/^#(\d+)=/gm)].map(x=>x[1]));for(const m of exported.replace(/'(?:[^']|'')*'/g,'').matchAll(/#(\d+)/g))assert(ids.has(m[1]),m[0]);
+run("var saveStub=null;saveFile=(data,name,type)=>{saveStub={data,name,type}};$('sum').click()");
+assert.match(element('body').innerHTML,/Archicad \(IFC\)/);
+element('prIfcSummary').click();
+assert.match(element('body').innerHTML,/Скачать IFC/);
+element('prIfcDownload').click();
+assert.match(run('saveStub.name'),/\.ifc$/);
+assert.equal(run('saveStub.type'),'application/x-step');
+assert.match(run('saveStub.data'),/IFCCIRCLEPROFILEDEF/);
+console.log('Prorab IFC: download, 3 separate pipe cylinders, wall ventilation and coordinates OK');
