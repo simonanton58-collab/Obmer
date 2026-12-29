@@ -32,3 +32,10 @@ assert.match(element('print').innerHTML,/СТ1/);
 assert.match(element('print').innerHTML,/Фото 1/);
 assert.doesNotMatch(element('print').innerHTML,/Плинтус|Перим\.|Ведомость отделки/);
 console.log('Prorab: app startup, area, wall card, linked photo, PDF and summary OK');
+
+assert.doesNotMatch(html,/id="(?:mebel|furn|furniture250)"/);
+run("s.f=[{k:'bed',x:1000,y:1000,w:1600,d:2000,h:500,r:0}];draw()");
+assert.equal(run('furnitureVisible260(s.f[0])'),false);
+assert.equal(run('s.f.length'),1);
+assert(!run("doorObstacles().some(o=>o.name==='Кровать')"));
+console.log('Prorab: furniture UI removed; saved project data retained');
