@@ -40,10 +40,10 @@
  function openings(plan){
   const out=[],h=plan.h||2700,P=plan.p;
   for(const o of plan.o||[]){const a=P[o.w],b=P[(o.w+1)%P.length],u=a&&b&&unit(a,b);if(!u)continue;const ht=o.ht??(o.t==='d'?2100:1400),sill=o.sill??(o.t==='d'?0:900);
-   out.push({a:add(a,u,o.off),b:add(a,u,o.off+o.wd),ht,sill});
+   out.push({a:add(a,u,o.off),b:add(a,u,o.off+o.wd),ht,sill,door:o.t==='d'||sill===0});
   }
-  for(const w of plan.x||[]){const u=unit(w.a,w.b);if(!u)continue;const n=[-u[1],u[0]];for(const [off,wd] of w.o||[])for(const side of [-1,1]){
-   const a=add(w.a,n,side*w.t/2);out.push({a:add(a,u,off),b:add(a,u,off+wd),ht:Math.min(2100,h),sill:0});
+  for(const w of plan.x||[]){const u=unit(w.a,w.b);if(!u)continue;const n=[-u[1],u[0]];for(const [off,wd,ht=2100] of w.o||[])for(const side of [-1,1]){
+   const a=add(w.a,n,side*w.t/2);out.push({a:add(a,u,off),b:add(a,u,off+wd),ht:Math.min(ht,h),sill:0,door:true});
   }}
   return out;
  }
@@ -51,19 +51,20 @@
   const x=dot(sub(o.a,a),u),y=dot(sub(o.b,a),u),lo=Math.max(0,Math.min(x,y)),hi=Math.min(L,Math.max(x,y));return hi>lo+.0001?[lo,hi]:null;
  }
  function measures(room,h,holes){
-  let perimeter=0,net=0;
+  let perimeter=0,net=0,plinth=0;
   for(const [a,b] of [room.outer,...room.holes].flatMap(edges)){
-   const L=len(a,b);perimeter+=L;let openingArea=0;
+   const L=len(a,b);perimeter+=L;let floorGap=0,openingArea=0;
    const spans=holes.map(o=>({o,r:overlap(a,b,o)})).filter(v=>v.r);
    const xs=[0,L,...spans.flatMap(v=>v.r)].sort((a,b)=>a-b);
    for(let i=1;i<xs.length;i++){const lo=xs[i-1],hi=xs[i],mid=(lo+hi)/2;if(hi<=lo)continue;
     const active=spans.filter(v=>mid>=v.r[0]&&mid<=v.r[1]).map(v=>v.o);
+    if(active.some(o=>o.door))floorGap+=hi-lo;
     const ys=active.map(o=>[clamp(o.sill,0,h),clamp(o.sill+o.ht,0,h)]).filter(r=>r[1]>r[0]).sort((a,b)=>a[0]-b[0]);let covered=0,end=0;
     for(const y of ys){covered+=Math.max(0,y[1]-Math.max(y[0],end));end=Math.max(end,y[1])}openingArea+=(hi-lo)*covered;
    }
-   net+=Math.max(0,L*h-openingArea);
+   net+=Math.max(0,L*h-openingArea);plinth+=Math.max(0,L-floorGap);
   }
-  return {area:room.areaMM/1e6,perimeter:perimeter/1000,volume:room.areaMM*h/1e9,walls:net/1e6};
+  return {area:room.areaMM/1e6,perimeter:perimeter/1000,volume:room.areaMM*h/1e9,walls:net/1e6,plinth:plinth/1000};
  }
  function detect(plan){
   if(!plan.closed||!Array.isArray(plan.p)||plan.p.length<3)return {rooms:[],error:'Контур не замкнут'};
@@ -110,7 +111,7 @@
    return {...r,index:i,meta:m||null,name:m?.name||'Помещение '+(i+1),height:h,color,...measures(r,h,op)};
   });
  }
- function totals(rooms){const out={area:0,perimeter:0,volume:0,walls:0};for(const r of rooms)for(const k of Object.keys(out))out[k]+=r[k];return out}
+ function totals(rooms){const out={area:0,perimeter:0,volume:0,walls:0,plinth:0};for(const r of rooms)for(const k of Object.keys(out))out[k]+=r[k];return out}
  const api={detect,decorate,totals,contains,area,measures,openings,palette};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OBMERRooms=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

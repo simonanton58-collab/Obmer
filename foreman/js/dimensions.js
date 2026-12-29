@@ -3,9 +3,9 @@ const W=walls(),out=[],k=1/(z||.06),n=s.p.length,sg=s.p.reduce((v,p,i)=>{const q
 for(const[a,b,i]of W){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<50)continue;
 const u=[(b[0]-a[0])/L,(b[1]-a[1])/L],nv=[u[1]*sg,-u[0]*sg],t=s.tw[i]??s.t??0;
 const cuts=[0,L],anchors=[];for(const o of s.o.filter(o=>o.w===i))cuts.push(Math.max(0,Math.min(L,o.off)),Math.max(0,Math.min(L,o.off+o.wd)));
-for(const [idx,x] of (s.x||[]).entries())for(const p of[x.a,x.b]){const d=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];if(d>1&&d<L-1&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<35){cuts.push(d);anchors.push({d,idx})}}
+for(const [idx,x] of (s.x||[]).entries())for(const [end,p] of [['a',x.a],['b',x.b]]){const d=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];if(d>1&&d<L-1&&Math.abs((p[0]-a[0])*u[1]-(p[1]-a[1])*u[0])<35){cuts.push(d);anchors.push({d,idx,end})}}
 const q=OBMERCore.dimensionCuts(cuts,L);
-const add=(id,from,to,off)=>{const p=at(a,b,from),e=at(a,b,to),sh=(v,d)=>[v[0]+nv[0]*d,v[1]+nv[1]*d];out.push({id,a:sh(p,off),b:sh(e,off),ea:sh(p,t+4*k),eb:sh(e,t+4*k),value:Math.round(to-from),targetA:anchors.find(q=>Math.abs(q.d-from)<1)?.idx,targetB:anchors.find(q=>Math.abs(q.d-to)<1)?.idx})};
+const add=(id,from,to,off)=>{const p=at(a,b,from),e=at(a,b,to),sh=(v,d)=>[v[0]+nv[0]*d,v[1]+nv[1]*d];out.push({id,a:sh(p,off),b:sh(e,off),ea:sh(p,t+4*k),eb:sh(e,t+4*k),value:Math.round(to-from),from,to,wallLength:L,baseWall:i,anchorA:anchors.find(q=>Math.abs(q.d-from)<1),anchorB:anchors.find(q=>Math.abs(q.d-to)<1),targetA:anchors.find(q=>Math.abs(q.d-from)<1)?.idx,targetB:anchors.find(q=>Math.abs(q.d-to)<1)?.idx})};
 const chain=q.length>2;if(chain)q.slice(1).forEach((v,j)=>add('c2:'+i+':'+j,q[j],v,t+20*k));
 add('o2:'+i,0,L,t+(chain?44:20)*k)}
 return out;
@@ -95,9 +95,10 @@ let autoDimOffsets={};
 function allDimensionDefs(){return [...outerWallDims(),...innerWallDims(),...innerSegmentDims(),...openingDims()]}
 function updateAutoDimOffsets(){autoDimOffsets={}}
 function dimLayout(d){
- const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=[-dy/l,dx/l];
+ const dx=d.b[0]-d.a[0],dy=d.b[1]-d.a[1],l=Math.hypot(dx,dy)||1,n=dx===0&&dy===0&&d.kind==='furnitureGap'?(d.axis?[1,0]:[0,1]):[-dy/l,dx/l];
  const off=(Number(s.dimOffsets?.[d.id])||0)+(Number(autoDimOffsets[d.id])||0),shift=p=>[p[0]+n[0]*off,p[1]+n[1]*off];
  const a=shift(d.a),b=shift(d.b),mid=[(a[0]+b[0])/2+n[0]*(d.labelOffset||0),(a[1]+b[1])/2+n[1]*(d.labelOffset||0)];
  return{a,b,ea:d.ea||d.a,eb:d.eb||d.b,mid,n,off};
 }
 function hitDimension(){return null} // gesture is handled by the label pointer controller below
+

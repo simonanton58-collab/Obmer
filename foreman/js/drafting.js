@@ -44,13 +44,16 @@
  }
  const clone=v=>JSON.parse(JSON.stringify(v));
  function split(w,offset){
+  if(w.kind==='column')return {error:'Колонна не делится на стены.'};
   const L=dist(w.a,w.b),u=unit(w.a,w.b);if(!u||!Number.isFinite(offset)||offset<50||offset>L-50)return {error:'Отступ от каждого торца должен быть не меньше 50 мм.'};
   const items=w.o||[];if(items.some(([o,d])=>offset>o+.001&&offset<o+d-.001))return {error:'Нельзя разделить стену внутри дверного проёма.'};
   const p=add(w.a,u,offset),left={...clone(w),b:p.slice(),o:[]},right={...clone(w),a:p.slice(),o:[]};delete right.w;
-  for(const [o,d] of items){if(o+d<=offset+.001)left.o.push([o,d]);else right.o.push([Math.max(0,o-offset),d])}
+  for(const [o,d,...rest] of items){if(o+d<=offset+.001)left.o.push([o,d,...rest]);else right.o.push([Math.max(0,o-offset),d,...rest])}
+  if(w.services){left.services=[];right.services=[];for(const e of w.services){if(e.x<=offset)left.services.push({...e});else right.services.push({...e,x:e.x-offset})}}
   return {walls:[left,right]};
  }
  function merge(w,v){
+  if(w.kind==='column'||v.kind==='column')return {error:'Колонна не объединяется со стеной.'};
   if(Math.abs(w.t-v.t)>.001)return {error:'Объединять можно стены одинаковой толщины.'};
   const a=unit(w.a,w.b),b=unit(v.a,v.b);if(!a||!b||Math.abs(cross(a,b))>1e-6)return {error:'Стены должны лежать на одной прямой.'};
   let ends=null;
@@ -58,9 +61,10 @@
   if(!ends)return {error:'Выберите соседнюю стену с общим торцом, без наложения.'};
   if(dot(sub(ends[1],ends[0]),a)<0)ends.reverse();
   const p=ends[0],q=ends[1],u=unit(p,q),L=dist(p,q),items=[];
-  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);items.push([Math.max(0,Math.min(c,d)),wd])}}
+  for(const x of [w,v]){const k=unit(x.a,x.b);for(const [off,wd,...rest] of x.o||[]){const c=dot(sub(add(x.a,k,off),p),u),d=dot(sub(add(x.a,k,off+wd),p),u);if(d<c){if(rest[1])rest[1]={...rest[1],hinge:-rest[1].hinge,side:-rest[1].side};if(rest[2]){const v=rest[2];rest[2]={...v,left:v.right,right:v.left,qLeft:v.qRight,qRight:v.qLeft};for(const k of Object.keys(rest[2]))if(rest[2][k]===undefined)delete rest[2][k]}}items.push([Math.max(0,Math.min(c,d)),wd,...rest])}}
   items.sort((a,b)=>a[0]-b[0]);if(items.some(([o,d],i)=>o+d>L+.001||(i&&o<items[i-1][0]+items[i-1][1]-.001)))return {error:'Объединение нарушит дверные проёмы.'};
-  const out={...clone(w),a:p.slice(),b:q.slice(),o:items};delete out.w;return {wall:out};
+  const out={...clone(w),a:p.slice(),b:q.slice(),o:items};if(w.services||v.services){out.services=[];for(const x of [w,v]){const k=unit(x.a,x.b);for(const e of x.services||[])out.services.push({...e,x:dot(sub(add(x.a,k,e.x),p),u),side:dot(k,u)<0?-e.side:e.side})}}delete out.w;return {wall:out};
  }
  const api={direction,project,snap,point,split,merge};if(typeof module!=='undefined')module.exports=api;else root.OBMERDraft=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+
