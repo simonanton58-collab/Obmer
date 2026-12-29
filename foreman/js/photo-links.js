@@ -31,7 +31,7 @@ function bindWallPhotos(i,inner=false,side=1){
 }
 /* Selection panel is outside the plan. Wall identities remain internal. */
 function selectedWallCard(){
- if(!layerOn('walls')||xm||dm||draftAction||tool20||fs>=0||os>=0)return null;
+ if(prorabPlacement||!layerOn('walls')||xm||dm||draftAction||tool20||fs>=0||os>=0)return null;
  if(xs>=0&&s.x[xs]&&s.x[xs].kind!=='column'){const side=selectedPartitionSide(),w=s.x[xs];return {i:xs,inner:true,side,L:partitionFaceSpan(w,side).length,t:w.t}}
  if(sel>=0&&walls()[sel]){const [a,b]=walls()[sel];return {i:sel,inner:false,side:1,L:len(a,b),t:s.tw[sel]??s.t}}
  return null;
@@ -40,7 +40,7 @@ function updateSelectedWallCard(){
  const w=selectedWallCard(),panel=$('selectedWallCard');panel.hidden=!w;if(!w)return;
  const count=photosForWall(w.i,w.inner,w.side).length,v=prorabWallDetail(w.i,w.inner,w.side);
  $('selectedWallTitle').textContent=wallTitle(w.i,w.inner,w.side);
- $('selectedWallDetail').textContent=(v?prorabWallDescription(v):'Длина '+Math.round(w.L)+' мм')+' · фото '+count;
+ $('selectedWallDetail').textContent=(v?prorabWallDescription(v):'Длина '+Math.round(w.L)+' мм')+' · фото '+count+' · точки '+prorabPointsOnWall(w.i,w.inner,w.side).length;
  $('thProfileButton240').hidden=w.inner;
  $('selectedWallView').textContent='Стена / фото'+(count?' ('+count+')':'');
 }
