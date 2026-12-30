@@ -13,6 +13,7 @@ function materialRows224(plans=P().rooms.map(r=>r.s)){
   add('plinth','Плинтус',model.total.plinth,'м');
   for(const r of p.routes||[])add('route',(routeTypes[r.kind]?.[0]||r.kind)+(r.diameter?' Ø'+r.diameter+' мм':''),routeLength21(r)/1000,'м');
   for(const r of heatLoops259(p)){const h=heatGeometry259(r,p);if(h)add('route','Труба тёплого пола'+(r.diameter?' Ø'+r.diameter+' мм':''),h.total/1000,'м')}
+  for(const {o,d} of ceilingGeometry279(p)){if(d){const name=(o.group==='light'?lightingKinds279:ceilingKinds279)[o.kind];if(d.L)add('equipment',name+' · '+o.width+' мм',d.L/1000,'м');else add('equipment',name+' · '+o.width+' мм',1,'шт.')}}
   for(const a of acBasketRows())add('equipment','Корзина кондиционера '+Math.round(a.width)+' × '+a.e.depth+' мм',1,'шт.');
   for(const r of engineeringRows(p))add('point',serviceName(r),1,'шт.');
   for(const f of p.f||[])add('equipment',furnitureName22(f),1,'шт.');
