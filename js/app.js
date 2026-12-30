@@ -110,7 +110,7 @@ $('part').hidden=xs<0||!!draftAction;masterMenuSync();
 if(layerOn('walls'))s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Нажмите на размер, чтобы изменить расстояние. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
-lockButton('olock',outerLock());lockButton('xlock',faceLock());if(xs>=0){const column=s.x[xs]?.kind==='column';for(const id of ['xd','xp','xdoor','xsplit','xmerge','xparallel'])$(id).hidden=column;}$('niche').hidden=!(s.closed&&sel>=0);drawDraftUI(msg);paintTools20();syncDoorUI(msg);refreshRoomAnchors(zone);save();updateSelectedWallCard();updateAcPlacementUI()}
+lockButton('olock',outerLock());lockButton('xlock',faceLock());if(xs>=0){const column=s.x[xs]?.kind==='column';for(const id of ['xd','xp','xdoor','xsplit','xmerge','xparallel'])$(id).hidden=column;}$('niche').hidden=!(s.closed&&sel>=0);drawDraftUI(msg);paintTools20();syncDoorUI(msg);refreshRoomAnchors(zone);save();updateSelectedWallCard();updateAcPlacementUI();masterContextSync()}
 function tap(e){
 const r=c.getBoundingClientRect(),t=[e.clientX-r.left,e.clientY-r.top];
 if(dm){const i=s.p.findIndex(p=>Math.hypot(...scr(p).map((v,k)=>v-t[k]))<26);if(i<0||dm.includes(i))return draw();dm.push(i);if(dm.length<2)return draw('Теперь второй угол.');
@@ -337,8 +337,7 @@ $('redo').onclick=()=>historyStep(future,hist);
 $('clear').onclick=()=>{if(!confirm('Очистить текущий план? Действие можно отменить кнопкой ↶.'))return;
 masterMenuSet(false);armed=false;resetDraft();snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=fs=os=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
 $('save').hidden=false;
-$('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
-saveFile(ifc(),'obmer.ifc','application/x-step');draw('Файл obmer.ifc отправлен в «Загрузки».')};
+$('savei').onclick=masterIfcDialog;
 $('save').onclick=()=>{if(!walls().length&&!s.x.length)return draw('Сначала нарисуйте хотя бы одну стену.');
 saveFile(dxf(),'obmer.dxf','application/dxf');draw('Файл obmer.dxf отправлен в «Загрузки».')};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -524,8 +523,8 @@ function roomEditor(index){
 $('zones').onclick=roomList;$('zonecolor').onclick=()=>{zoneColors=!zoneColors;draw()};
 function summary(){
  const models=P().rooms.map(r=>({name:r.name,model:roomModel(r.s)})),total=OBMERRooms.totals(models.flatMap(r=>r.model.rooms)),incomplete=models.some(r=>r.model.error);
- show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="5">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<b>Ведомость отделки</b>'+finishTable(models.flatMap(r=>r.model.rooms))+'<h3>Ведомость объёмов работ</h3>'+workTable21(P().rooms.map(r=>r.s))+'<div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="'+(db.plank||2500)+'" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="'+(db.res??5)+'" style="width:100%"></label></div><div id="pout"></div><button id="estimateSum250">Смета материалов и работ</button><button id="materials224">Ведомость материалов</button><button id="pdf">PDF-отчёт</button>');
- $('estimateSum250').onclick=estimateDialog250;$('materials224').onclick=materialsDialog224;$('pdf').onclick=printOptions;$('plen').onchange=$('pres').onchange=planks;planks()
+ show('<b>Сводка: '+esc(P().name)+'</b><div class="zone-table"><table><tr><th>План</th><th>Пол, м²</th><th>Перим., м</th><th>Объём, м³</th><th>Стены, м²</th><th>Плинтус, м</th></tr>'+models.map(r=>'<tr><td>'+esc(r.name)+'</td>'+(r.model.error?'<td colspan="5">'+esc(r.model.error)+'</td>':roomNumbers(r.model.total).map(v=>'<td>'+v.toFixed(2)+'</td>').join(''))+'</tr>').join('')+'<tr><th>Итого'+(incomplete?' (частично)':'')+'</th>'+roomNumbers(total).map(v=>'<th>'+v.toFixed(2)+'</th>').join('')+'</tr></table></div>'+models.map(r=>'<b>Экспликация: '+esc(r.name)+'</b>'+roomTable(r.model)).join('')+'<b>Ведомость отделки</b>'+finishTable(models.flatMap(r=>r.model.rooms))+'<h3>Ведомость объёмов работ</h3>'+workTable21(P().rooms.map(r=>r.s))+'<div class="row"><label style="flex:1">Длина планки, мм<input id="plen" type="number" inputmode="numeric" value="'+(db.plank||2500)+'" style="width:100%"></label><label style="flex:1">Запас, %<input id="pres" type="number" inputmode="numeric" value="'+(db.res??5)+'" style="width:100%"></label></div><div id="pout"></div><button id="estimateSum250">Смета материалов и работ</button><button id="materials224">Ведомость материалов</button><button id="masterSurveySum">Контроль обмера</button><button id="masterSpecSum">Спецификация / CSV</button><button id="pdf">PDF-отчёт</button>');
+ $('masterSurveySum').onclick=masterSurveyDialog;$('masterSpecSum').onclick=masterSpecDialog;$('estimateSum250').onclick=estimateDialog250;$('materials224').onclick=materialsDialog224;$('pdf').onclick=printOptions;$('plen').onchange=$('pres').onchange=planks;planks()
 }
 $('proj').onclick=projects;$('sum').onclick=summary;$('shut').onclick=()=>dlg.close();
 $('rooms').onchange=()=>go(db.i,+$('rooms').value);
@@ -582,7 +581,7 @@ function report(options={}){
  if(options.photos){const unlinked=(project.photos||[]).map((f,i)=>({f,i})).filter(({i})=>!printedPhotos.has(i));if(unlinked.length)album.photos('Прочие фотографии',unlinked)}
  }finally{s=original;db.j=j0;xs=x0}
  if(options.estimate250)album.tables('Смета объекта',[['Материалы и работы',estimateTable250()]]);if(options.materials)album.tables('Ведомость материалов',[['Закупка по объекту',materialsTable224(project.rooms.map(r=>r.s))]]);
- $('print').innerHTML=album.render();setTimeout(()=>print(),300)}
+ if(options.preview270)return masterPdfPreview(album,options);$('print').innerHTML=album.render();setTimeout(()=>print(),300)}
 $('photos').onclick=photos;$('view').onclick=()=>wallView(sel);
 // 3D view: walls are prisms built from the plan, drawn back to front.
 let yaw=.6,pitch=.9,zoom3=1,pan3X=0,pan3Y=0,low=false,transparent3=false,showCeiling3=false,isolateRoom3=-1;const pts3=new Map();
@@ -977,5 +976,5 @@ function furnitureDimDialog(d){
 }
 $('flocks').onclick=()=>{const o=s.f?.[fs];if(!o)return;show('<b>Фиксации предмета</b><button id="flx">'+(o.fixed?.x?'Снять фиксацию':'Фиксировать')+' X</button><button id="fly">'+(o.fixed?.y?'Снять фиксацию':'Фиксировать')+' Y</button>');$('flx').onclick=()=>{toggleFurnitureAxis(fs,0);dlg.close()};$('fly').onclick=()=>{toggleFurnitureAxis(fs,1);dlg.close()}};
 
-initTools20();installDoorDrag();bindSelectedWallCard();norm();install230();install240();install250();installAcBaskets();installMasterMenu();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
+initTools20();installDoorDrag();bindSelectedWallCard();norm();install230();install240();install250();installAcBaskets();installMasterMenu();installMaster270();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 
