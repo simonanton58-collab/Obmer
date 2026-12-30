@@ -140,3 +140,57 @@ body.quick230 #zonebar,body.quick230 #selectedWallCard,body.quick230 #line,body.
 .cmp-grip254{color:var(--muted);font-size:15px}
 .cmp-drag-hint254{color:var(--muted);font-size:12px}
 .cmp-dragging254 .cmp-selected253{background:#234669;box-shadow:0 0 0 2px var(--accent);cursor:grabbing}
+
+
+/* Мастер 26.4: keep the plan visible and put secondary actions in a separate sheet. */
+@media screen{
+  :root{--master-action:#2b66bf}
+  .row.top{gap:5px;padding:6px;border-bottom:1px solid var(--grid)}
+  .top button,.top select{min-height:44px;font-size:14px}
+  footer{padding:7px;gap:6px;border-top:1px solid var(--grid);max-height:58%}
+  .editor-scroll{gap:6px}
+  #info{font-size:13px;font-weight:600;line-height:1.35}
+  #hint{font-size:12px;line-height:1.35;color:var(--ink);opacity:.85}
+  #quickBar230{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0}
+  #quickBar230 button{min-height:46px;font-size:13px;font-weight:650;padding:7px 3px;white-space:normal;line-height:1.15;overflow-wrap:anywhere}
+  #wall{background:var(--master-action);color:white;border-color:var(--master-action)}
+  #wall[aria-pressed="true"],#measure230[aria-pressed="true"],#acBasketQuick[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+  footer .bar,body.oneHand240 .bar{grid-template-columns:repeat(4,minmax(0,1fr)) repeat(3,minmax(36px,.72fr));gap:4px}
+  footer .bar button{font-size:13px;min-height:44px;padding:5px 2px;line-height:1.15;overflow-wrap:anywhere}
+  #undo,#redo,#menu{font-size:20px;font-weight:600}
+  #zonebar button{min-height:36px}
+  #selectedWallCard{padding:9px;border-radius:10px}
+  #selectedWallCard .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+  #selectedWallCard button,#edit button,#open button,#part button,#opn button,#furn button,#doorMoveBar button{min-height:42px}
+  #selectedWallDetail{color:var(--ink);opacity:.82;line-height:1.4}
+  #acBasketAdd{width:100%;margin-top:5px}
+  #open{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+  #open .master-field{grid-column:span 3}#open button{grid-column:span 2}
+  .master-field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+  .master-field:has(>input[hidden]){display:none!important}
+  .master-field input{width:100%;min-height:40px;padding-inline:8px}
+  #furn .row:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  #furn .row:nth-child(3){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #fm{grid-column:1/-1;min-height:42px}
+  #doorMoveBar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #masterMenuShade{position:fixed;inset:0;background:#0008;z-index:40}
+  #more{position:fixed;z-index:41;bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 14px),560px);max-height:min(80dvh,620px);display:flex;flex-direction:column;gap:10px;background:var(--panel);color:var(--ink);border:1px solid var(--grid);border-radius:16px;padding:12px;box-shadow:0 12px 40px #0005;overflow:hidden}
+  .master-menu-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .master-menu-head strong{font-size:18px}
+  .master-menu-head button{flex:0 0 auto;min-height:42px;padding-inline:14px}
+  .master-menu-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;flex-shrink:0}
+  .master-menu-tabs button{font-size:12px;min-height:42px;white-space:normal;padding:5px 2px}
+  .master-menu-tabs button[aria-pressed="true"]{background:var(--master-action);border-color:var(--master-action);color:#fff;font-weight:650}
+  .master-menu-panel{display:flex;flex-direction:column;gap:9px;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:1px}
+  .master-field-grid,.master-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .master-field-grid label{display:flex;flex-direction:column;gap:5px;font-size:13px;min-width:0}
+  .master-field-grid input{width:100%;min-height:44px;padding-inline:10px}
+  .master-tool-grid button,.master-menu-panel>button{min-height:46px;text-align:left;padding:10px;font-size:14px}
+  .master-danger{color:#d64f50!important;border-color:#d64f5066!important}
+  #clear{margin-top:8px}
+  #v3 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #v3 .row button,#v3 .row select{min-width:0;min-height:44px;max-width:100%;font-size:13px;line-height:1.15}
+  #v3 select{width:100%}
+  @media(max-width:360px){#quickBar230 button,footer .bar button{font-size:12px}#undo,#redo,#menu{font-size:18px}.master-menu-tabs button{font-size:11px}}
+  @media(min-width:900px){footer,.row.top{max-width:1100px}}
+}

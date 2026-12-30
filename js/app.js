@@ -106,7 +106,7 @@ if(layerOn('dimensions')&&layerOn('engineeringDimensions'))for(const d of engine
 if(layerOn('dimensions')&&layerOn('walls')&&layerOn('furnitureDimensions')&&furnitureVisible260(s.f[fs]))for(const d of anchorDims230())paintDim(d,'#a67bd6',1.3);if(layerOn('dimensions')&&layerOn("measures230"))for(const d of measureDims230())paintDim(d,"#b587e0",1.3);paintSupplement230(line,dimLabel);paintFloor240(line,dimLabel);paintNetworks250(line,dimLabel);paintFronts250(line);
 paintAcBaskets(boxes,segs);if(layerOn('dimensions')&&layerOn('walls'))for(const d of acBasketDims())paintDim(d,css('--accent'));placeLabels();if(layerOn('openings'))drawOpening();else $('opn').hidden=true;if(layerOn('rooms'))paintRoomLabels(zone.rooms,boxes);else roomLabelHits=[];
 if(xm&&xm.length){g.fillStyle=css('--accent');g.beginPath();g.arc(...scr(xm[0]),6,0,7);g.fill()}
-$('part').hidden=xs<0||!!draftAction;$('more').hidden=!(menu||sel>=0);
+$('part').hidden=xs<0||!!draftAction;masterMenuSync();
 if(layerOn('walls'))s.p.forEach((p,i)=>{g.fillStyle=css(i?'--ink':'--accent');g.beginPath();g.arc(...scr(p),i?4:8,0,7);g.fill()});
 $('edit').hidden=sel<0&&dsel<0;
 $('hint').textContent=msg||(xm?(xm.length?'Нажмите, где заканчивается стена.':'Нажмите, где начинается стена. Можно прямо на стене.'):xs>=0?'Стену можно перетащить за середину или за конец. Или задайте размеры.':dm?'Нажмите на два несоседних угла.':dsel>=0?'Измерьте диагональ и введите длину.':sel>=0?'Введите длину или добавьте проём. Отступ считается от обведённой точки.':s.closed?'Нажмите на стену, чтобы ввести размер. Нажмите на размер, чтобы изменить расстояние. Зелёные уже измерены.':s.p.length?'Ставьте следующие углы. Чтобы замкнуть, нажмите на первую точку.':'Нажмите на поле, чтобы поставить первый угол. Клетка: 500 мм.');
@@ -272,7 +272,36 @@ $('xdoor').onclick=()=>{if(s.x[xs]?.kind==='column')return;const w=s.x[xs],l=len
 if(!OBMERCore.validOpening({off:o,wd:d,ht:Math.min(2100,s.h),sill:0},l,s.h,(w.o||[]).map(([off,wd])=>({off,wd}))))return draw('Дверь не помещается на стене или пересекает другую.');snapshot();(w.o=w.o||[]).push([o,d]);if(lockConflict()){s=rollbackSnapshot();return draw(lockMessage)}$('xd').value=$('xp').value='';draw()};
 $('xdel').onclick=()=>{if(lockedTopology())return draw('Снимите фиксацию внутренних размеров перед удалением стены.');snapshot();s.x.splice(xs,1);if(ceilingValidation(s)){s=rollbackSnapshot();return draw('Изменение нарушит зону потолка.')}s.dimOffsets={};draftAction=null;xs=-1;draw()};
 $('line').onclick=()=>{draftAction=null;if(!s.x.length)return draw('Внутренних стен пока нет.');snapshot();for(const w of s.x)if(w.kind!=='column')snapInteriorWall(w,['b','a'],100);if(!geometryOK()){s=rollbackSnapshot();return draw('Выравнивание нарушает размеры проёмов. Изменение отменено.')}xs=-1;draw('Внутренние стены выровнены, близкие торцы соединены.')};
-$('menu').onclick=()=>{menu=!menu;draw()};
+const masterTabs=['Measure','Project','Finish','View','Export'];
+let masterMenuTab='Measure';
+function masterMenuSync(){
+ $('more').hidden=!menu;$('masterMenuShade').hidden=!menu;
+ $('menu').setAttribute?.('aria-expanded',String(menu));
+ $('masterThicknessLabel').textContent=sel>=0?'Толщина выбранной стены, мм':'Толщина стен, мм';
+ $('masterWallSettings').hidden=sel<0;
+ $('wall').setAttribute?.('aria-pressed',String(!!xm));
+ $('measure230').setAttribute?.('aria-pressed',String(tool20?.mode==='measure230'));
+}
+function masterMenuSelect(tab){
+ if(!masterTabs.includes(tab))return;masterMenuTab=tab;
+ for(const t of masterTabs){$('masterPanel'+t).hidden=t!==tab;$('masterTab'+t).setAttribute?.('aria-pressed',String(t===tab));}
+}
+function masterMenuSet(open,tab){
+ menu=!!open;if(tab)masterMenuSelect(tab);masterMenuSync();
+}
+function installMasterMenu(){
+ for(const t of masterTabs)$('masterTab'+t).onclick=()=>masterMenuSelect(t);
+ $('menu').onclick=()=>masterMenuSet(!menu);
+ $('masterMenuClose').onclick=$('masterMenuShade').onclick=()=>masterMenuSet(false);
+ $('masterWallSettings').onclick=()=>masterMenuSet(true,'Measure');
+ $('masterPDF').onclick=()=>{masterMenuSet(false);summary()};
+ $('masterMenuLayers').onclick=()=>{masterMenuSet(false);layersDialog()};
+ for(const id of ['bt','openings','column','locks','outerparallel','niche','line','furniture250','network250','routes21','ceilings','floor240','features230','sections230','compare240','tile240','finish250','finishes','elevations','savei','save']){
+  const b=$(id),action=b.onclick;if(typeof action==='function')b.onclick=e=>{masterMenuSet(false);return action.call(b,e)};
+ }
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu&&!dlg.open){masterMenuSet(false);e.preventDefault()}});
+ masterMenuSelect(masterMenuTab);masterMenuSync();
+}
 function addColumn(width,depth){
  if(![width,depth].every(v=>Number.isFinite(v)&&v>=100&&v<=3000))return 'Введите ширину и глубину от 100 до 3000 мм.';
  const rooms=roomModel(s).rooms.sort((a,b)=>b.clearance-a.clearance);
@@ -305,8 +334,8 @@ $('len').onkeydown=e=>{if(e.key=='Enter')$('ok').click()};
 function historyStep(from,to){if(!from.length)return;to.push(JSON.stringify(s));if(to.length>100)to.shift();s=JSON.parse(from.pop());sel=dsel=xs=fs=os=-1;dm=xm=null;resetDraft();norm();draw()}
 $('undo').onclick=()=>historyStep(hist,future);
 $('redo').onclick=()=>historyStep(future,hist);
-$('clear').onclick=()=>{if(!armed){armed=true;return draw('Нажмите «Очистить» ещё раз, чтобы удалить план.')}
-armed=false;resetDraft();snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=fs=os=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
+$('clear').onclick=()=>{if(!confirm('Очистить текущий план? Действие можно отменить кнопкой ↶.'))return;
+masterMenuSet(false);armed=false;resetDraft();snapshot();s={p:[],closed:false,m:[]};norm();sel=dsel=xs=fs=os=-1;dm=xm=null;z=.06;ox=oy=40;draw()};
 $('save').hidden=false;
 $('savei').onclick=()=>{if(!s.x.length&&!faces().some(w=>w.t))return draw('Нет стен с толщиной.');
 saveFile(ifc(),'obmer.ifc','application/x-step');draw('Файл obmer.ifc отправлен в «Загрузки».')};
@@ -398,7 +427,7 @@ function planks(){const L=+$('plen').value,res=+$('pres').value;if(!(L>=500&&res
 const total=P().rooms.reduce((t,r)=>t+(plinth(r.s)||0),0),partial=P().rooms.some(r=>roomModel(r.s).error);$('pout').textContent=(partial?'По распознанным планам: ':'')+`Плинтус ${total.toFixed(2)} м, с запасом ${(total*(1+res/100)).toFixed(2)} м: планок ${Math.ceil(total*(1+res/100)*1000/L-1e-9)} шт.`}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function bar(){$('proj').textContent=P().name;$('rooms').innerHTML=P().rooms.map((r,j)=>`<option value="${j}" ${j==db.j?'selected':''}>${esc(r.name)}</option>`).join('')}
-function go(i,j){db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
+function go(i,j){masterMenuSet(false);db.i=i;db.j=j;s=P().rooms[j].s;hist=[];future=[];historyFuture=[];resetDraft();sel=dsel=xs=fs=os=-1;dm=xm=null;norm();z=.06;ox=oy=40;bar();fit();draw()}
 function stats(r){const model=roomModel(r);return model.error?null:[model.total.area,model.total.perimeter,model.total.walls]}
 const dlg=$('dlg'),show=html=>{$('body').innerHTML=html;if(!dlg.open)dlg.showModal()};
 // Bluetooth rangefinder bridge. It discovers GATT services and exposes raw notifications;
@@ -948,5 +977,5 @@ function furnitureDimDialog(d){
 }
 $('flocks').onclick=()=>{const o=s.f?.[fs];if(!o)return;show('<b>Фиксации предмета</b><button id="flx">'+(o.fixed?.x?'Снять фиксацию':'Фиксировать')+' X</button><button id="fly">'+(o.fixed?.y?'Снять фиксацию':'Фиксировать')+' Y</button>');$('flx').onclick=()=>{toggleFurnitureAxis(fs,0);dlg.close()};$('fly').onclick=()=>{toggleFurnitureAxis(fs,1);dlg.close()}};
 
-initTools20();installDoorDrag();bindSelectedWallCard();norm();install230();install240();install250();installAcBaskets();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
+initTools20();installDoorDrag();bindSelectedWallCard();norm();install230();install240();install250();installAcBaskets();installMasterMenu();new ResizeObserver(()=>draw()).observe(c);fit();draw();loadStore();
 
