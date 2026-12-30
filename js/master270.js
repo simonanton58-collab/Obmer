@@ -1,7 +1,7 @@
 /* Мастер 26.5–27.0: contextual controls, working views, survey review and output tools. */
 let masterContextKey='',masterContextOpen=false;
-const masterViews=[['all','Всё'],['measure','Обмер'],['furniture','Мебель'],['electrical','Электрика'],['plumbing','Сантехника'],['heating','Тёплый пол'],['finish','Отделка'],['ceiling','Потолки'],['renovation','Монтаж']];
-function masterViewKeys(preset){const keys=Object.keys(OBMERProject.layers),base=['walls','openings','rooms','dimensions'],extra={measure:['measures230','structures230'],furniture:['furniture','furnitureDimensions'],electrical:['electrical','engineeringDimensions','routes','network250'],plumbing:['plumbing','engineeringDimensions','routes','network250'],heating:['heating259'],finish:['floor240','ceilings','structures230','clean279'],ceiling:['ceilings','ventilation','electrical','engineeringDimensions','structures230','lighting279','ceilingDetails279'],renovation:['renovation279']};return new Set(preset==='all'?keys:base.concat(extra[preset]||[]))}
+const masterViews=[['all','Всё'],['measure','Замеры'],['furniture','Мебель'],['electrical','Электрика'],['plumbing','Сантехника'],['heating','Тёплый пол'],['finish','Отделка'],['ceiling','Потолки'],['renovation','Монтаж'],['lowVoltage','Слаботочка'],['surveyMap','Карты']];
+function masterViewKeys(preset){const keys=Object.keys(OBMERProject.layers),base=['walls','openings','rooms','dimensions'],extra={measure:['measures230','structures230'],furniture:['furniture','furnitureDimensions'],electrical:['electrical','engineeringDimensions','routes','network250'],plumbing:['plumbing','engineeringDimensions','routes','network250'],heating:['heating259'],finish:['floor240','ceilings','structures230','clean279','floorFinish289'],ceiling:['ceilings','ventilation','electrical','engineeringDimensions','structures230','lighting279','ceilingDetails279'],renovation:['renovation279'],lowVoltage:['lowVoltage289','engineeringDimensions','routes'],surveyMap:['surveyMap289']};return new Set(preset==='all'?keys:base.concat(extra[preset]||[]))}
 function masterViewCurrent(){return masterViews.find(([key])=>{const set=masterViewKeys(key);return Object.keys(OBMERProject.layers).every(k=>layerOn(k)===set.has(k))})?.[0]||'custom'}
 function masterContextSync(){
  const wall=selectedWallCard(),active=!(xm||dm||draftAction||tool20),key=!active?'':dsel>=0?'d'+dsel:doorSelected?'door':os>=0?'o'+os:fs>=0?'f'+fs:xs>=0?'x'+xs:sel>=0?'w'+sel:'';
@@ -23,7 +23,7 @@ function masterSurveyRows(plan){
  try{
  if(!plan.closed)add('required','Внешний контур не замкнут');
  if(!walls().length)add('required','Нет стен');
- for(const [a,b,i] of walls())if(!(Number(plan.m?.[i])>0))add('required',wallCode(i)+' — длина не подтверждена обмером ('+len(a,b)+' мм)',i);
+ for(const [a,b,i] of walls())if(!(Number(plan.m?.[i])>0))add('required',wallCode(i)+' — длина не подтверждена замером ('+len(a,b)+' мм)',i);
  if(!Number.isFinite(plan.h)||plan.h<=0)add('required','Не задана высота потолка');
  if(walls().some((w,i)=>!(Number(plan.tw?.[i]??plan.t)>0)))add('warning','Есть наружные стены без толщины');
  if(walls().length&&!OBMERCore.validPlanGeometry(plan))add('required','Проверьте геометрию стен и проёмов');
@@ -36,7 +36,7 @@ function masterSurveyRows(plan){
  return {issues,total:walls().length,measured:walls().filter(([, ,i])=>Number(plan.m?.[i])>0).length};
  }finally{s=prev}
 }
-function masterSurveyDialog(){const models=P().rooms.map(r=>masterSurveyRows(r.s));show('<b>Контроль обмера</b><p class="toolnote">Подтверждённые длины наружных стен отмечаются при вводе размера. Высоты, перегородки и проёмы не имеют отдельного признака фактического замера — их сверяйте вручную.</p>'+models.map((m,j)=>'<div class="master-review"><strong>'+esc(P().rooms[j].name)+' · '+m.measured+'/'+m.total+' стен</strong><progress max="'+Math.max(1,m.total)+'" value="'+m.measured+'"></progress>'+(m.issues.length?m.issues.map((v,i)=>'<button data-review270="'+j+':'+i+'"><span class="'+(v.type==='required'?'master-issue':'')+'">'+esc(v.text)+'</span></button>').join(''):'<p>По доступным признакам замечаний нет.</p>')+'</div>').join('')+'<button id="masterSurveyBack">Назад к сводке</button>');
+function masterSurveyDialog(){const models=P().rooms.map(r=>masterSurveyRows(r.s));show('<b>Контроль замеров</b><p class="toolnote">Подтверждённые длины наружных стен отмечаются при вводе размера. Высоты, перегородки и проёмы не имеют отдельного признака фактического замера — их сверяйте вручную.</p>'+models.map((m,j)=>'<div class="master-review"><strong>'+esc(P().rooms[j].name)+' · '+m.measured+'/'+m.total+' стен</strong><progress max="'+Math.max(1,m.total)+'" value="'+m.measured+'"></progress>'+(m.issues.length?m.issues.map((v,i)=>'<button data-review270="'+j+':'+i+'"><span class="'+(v.type==='required'?'master-issue':'')+'">'+esc(v.text)+'</span></button>').join(''):'<p>По доступным признакам замечаний нет.</p>')+'</div>').join('')+'<button id="masterSurveyBack">Назад к сводке</button>');
  dlg.querySelectorAll('[data-review270]').forEach(b=>b.onclick=()=>{const [j,i]=b.dataset.review270.split(':').map(Number),v=models[j].issues[i];if(j!==db.j)go(db.i,j);dlg.close();if(v.index!==null&&walls()[v.index]){sel=v.index;xs=dsel=fs=os=-1;doorSelected=null;$('len').value='';draw(v.text)}else{fit();draw(v.text)}});$('masterSurveyBack').onclick=summary;
 }
 function masterSpecRows(plans=P().rooms.map(r=>r.s)){return materialRows224(plans).map(r=>materialPurchase224(r))}

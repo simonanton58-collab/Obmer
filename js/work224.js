@@ -3,7 +3,7 @@ const materialCategories224={floor:'Пол',wall:'Стены',ceiling:'Пото�
 function materialRows224(plans=P().rooms.map(r=>r.s)){
  const original=s,map=new Map(),add=(category,name,qty,unit)=>{if(!Number.isFinite(qty)||qty<=1e-8)return;name=String(name||'Не задан').trim()||'Не задан';const key=JSON.stringify([category,name,unit]),r=map.get(key)||{key,category,name,unit,qty:0};r.qty+=qty;map.set(key,r)};
  try{for(const p of plans){s=p;const model=roomModel(p),rooms=model.rooms,remain=new Map(rooms.map(r=>[r,Math.max(0,r.walls)]));
-  for(const r of rooms){add('floor',r.meta?.finish?.floor,r.area,'м²');add('ceiling',r.meta?.finish?.ceiling,r.area+(r.dropArea||0),'м²')}
+  for(const r of rooms){const finish=floorQuantities289(r,p);add('floor',r.meta?.finish?.floor,finish.base,'м²');for(const v of finish.assigned)add('floor',v.q.name,v.area,'м²');add('ceiling',r.meta?.finish?.ceiling,r.area+(r.dropArea||0),'м²')}
   // Explicit wall finish rectangles replace, rather than duplicate, the
   // underlying room finish. Each clipped cell is allocated to its adjacent room.
   if(p.wallFinishes?.length)for(const e of elevationEntries()){const zones=wallZones21(e.i,e.inner,e.side);if(!zones.length)continue;const d=elevationData(e.i,e.inner,e.side),face=face21(e.i,e.inner,e.side);if(!d||!face)continue;
@@ -35,7 +35,7 @@ function materialsTable224(plans=P().rooms.map(r=>r.s),edit=false){
 }
 function materialsDialog224(){
  const rows=materialRows224();show('<b>Ведомость материалов</b>'+materialsTable224(undefined,true)+'<div class="row"><button id="matCsv224">CSV</button><button id="matBack224">Назад</button></div>');
- $('matBack224').onclick=summary;$('matCsv224').onclick=()=>{const csv=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',data=[['Раздел','Материал','Единица','Нетто','Запас %','Ёмкость упаковки','Упаковок','К закупке'],...rows.map(r=>{const m=materialPurchase224(r);return [materialCategories224[m.category],m.name,m.unit,+m.qty.toFixed(3),m.reserve,m.pack,m.count??'',+m.buy.toFixed(3)]})];saveFile('\uFEFF'+data.map(r=>r.map(csv).join(';')).join('\r\n'),'OBMER-materials.csv','text/csv')};
+ $('matBack224').onclick=summary;$('matCsv224').onclick=()=>{const csv=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',data=[['Раздел','Материал','Единица','Нетто','Запас %','Ёмкость упаковки','Упаковок','К закупке'],...rows.map(r=>{const m=materialPurchase224(r);return [materialCategories224[m.category],m.name,m.unit,+m.qty.toFixed(3),m.reserve,m.pack,m.count??'',+m.buy.toFixed(3)]})];saveFile('\uFEFF'+data.map(r=>r.map(csv).join(';')).join('\r\n'),'materials.csv','text/csv')};
  dlg.querySelectorAll('[data-mat224]').forEach(b=>b.onclick=()=>materialRuleDialog224(rows[+b.dataset.mat224]));
 }
 function materialRuleDialog224(row){
@@ -62,7 +62,7 @@ function newProjectDialog224(){
  $('newCancel224').onclick=projects;$('newCreate224').onclick=()=>{const name=$('newName224').value.trim();if(!name)return alert('Укажите название.');createProject224(name,templates[+$('newTemplate224').value]);dlg.close()};
 }
 function defaultsDialog224(){
- const d=projectDefaults224();show('<b>Настройки нового обмера</b><p>Только для новых планов, стен и инженерных точек. Существующая геометрия не меняется.</p>'+num('defH224',d.h,'Высота потолка, мм')+num('defT224',d.t,'Толщина наружных стен, мм')+num('defI224',d.innerT,'Толщина простенков, мм')+'<h3>Высоты инженерных точек от пола</h3>'+Object.entries(OBMERProject.services).map(([k,v])=>num('def224'+k,d.serviceHeights[k],v[0]+', мм')).join('')+'<button id="defSave224">Сохранить настройки</button><label>Название шаблона<input id="defName224" maxlength="80" placeholder="Например: Новостройка"></label><button id="defTemplate224">Сохранить как шаблон</button><button id="defList224">Управление шаблонами</button><button id="defBack224">Назад</button>');
+ const d=projectDefaults224();show('<b>Настройки нового замеров</b><p>Только для новых планов, стен и инженерных точек. Существующая геометрия не меняется.</p>'+num('defH224',d.h,'Высота потолка, мм')+num('defT224',d.t,'Толщина наружных стен, мм')+num('defI224',d.innerT,'Толщина простенков, мм')+'<h3>Высоты инженерных точек от пола</h3>'+Object.entries(OBMERProject.services).map(([k,v])=>num('def224'+k,d.serviceHeights[k],v[0]+', мм')).join('')+'<button id="defSave224">Сохранить настройки</button><label>Название шаблона<input id="defName224" maxlength="80" placeholder="Например: Новостройка"></label><button id="defTemplate224">Сохранить как шаблон</button><button id="defList224">Управление шаблонами</button><button id="defBack224">Назад</button>');
  const read=()=>({h:+$('defH224').value,t:+$('defT224').value,innerT:+$('defI224').value,serviceHeights:Object.fromEntries(Object.keys(OBMERProject.services).map(k=>[k,+$('def224'+k).value]))});
  $('defSave224').onclick=()=>{if(!saveDefaults224(read()))return alert('Проверьте высоты и толщины.');dlg.close()};$('defTemplate224').onclick=()=>{const d=read();if(!saveTemplate224($('defName224').value,d))return alert('Укажите название и корректные размеры.');templatesDialog224()};$('defList224').onclick=templatesDialog224;$('defBack224').onclick=projects;
 }
